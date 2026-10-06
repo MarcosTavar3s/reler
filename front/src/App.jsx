@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { AuthProvider } from './context/AuthContext';
+import AuthGuard from './components/auth/AuthGuard';
 import { AppProvider, useApp } from './context/AppContext';
 import Navbar from './components/Navbar';
 import SearchBarAndFilters from './components/SearchBarAndFilters';
@@ -134,8 +136,12 @@ function MainLayout() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <MainLayout />
-    </AppProvider>
+    <AuthProvider>
+      <AuthGuard>
+        <AppProvider>
+          <MainLayout />
+        </AppProvider>
+      </AuthGuard>
+    </AuthProvider>
   );
 }

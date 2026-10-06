@@ -1,0 +1,324 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  updateProfile,
+  onAuthStateChanged,
+} from 'firebase/auth';
+import { auth, googleProvider } from '../services/firebase';
+import { fetchUserProfile } from '../services/authApi';
+
+const AuthContext = createContext(null);
+
+/**
+ * Tradução de mensagens de erro comuns do Firebase Auth para o Português.
+ */
+export function getFirebaseErrorMessage(errorCode) {
+  switch (errorCode) {
+    case 'auth/invalid-email':
+      return 'O formato do e-mail informado é inválido.';
+    case 'auth/user-disabled':
+      return 'Esta conta de usuário foi desativada.';
+    case 'auth/user-not-found':
+      return 'Nenhuma conta encontrada com este e-mail.';
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return 'E-mail ou senha incorretos. Verifique suas credenciais.';
+    case 'auth/email-already-in-use':
+      return 'Já existe uma conta cadastrada com este endereço de e-mail.';
+    case 'auth/weak-password':
+      return 'A senha é muito fraca. Ela deve conter pelo menos 6 caracteres.';
+    case 'auth/popup-closed-by-user':
+      return 'A janela de login com o Google foi fechada antes da conclusão.';
+    case 'auth/popup-blocked':
+      return 'A janela de autenticação foi bloqueada pelo navegador. Permita popups.';
+    case 'auth/too-many-requests':
+      return 'Muitas tentativas sem sucesso. Aguarde alguns minutos antes de tentar novamente.';
+    case 'auth/network-request-failed':
+      return 'Falha na conexão de rede. Verifique se o serviço de autenticação está acessível.';
+    case 'auth/operation-not-allowed':
+      return 'Este método de autenticação não está habilitado no projeto Firebase.';
+    default:
+      return 'Ocorreu um erro durante a autenticação. Tente novamente.';
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [backendProfile, setBackendProfile] = useState(null);
+  const [unifiedUser, setUnifiedUser] = useState(null);
+  const [idToken, setIdToken] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(null);
+
+  // Sincroniza o perfil do usuário chamando o backend /auth/me
+  const syncWithBackend = useCallback(async (currentFbUser, token) => {
+    if (!currentFbUser) return null;
+
+    const currentToken = token || (await currentFbUser.getIdToken(false));
+    setIdToken(currentToken);
+
+    // Se o e-mail não estiver verificado, não podemos chamar /auth/me (retornará 403)
+    if (!currentFbUser.emailVerified) {
+      const unverifiedUser = {
+        id: currentFbUser.uid,
+        uid: currentFbUser.uid,
+        name: currentFbUser.displayName || currentFbUser.email?.split('@')[0] || 'Usuário',
+        email: currentFbUser.email,
+        avatar:
+          currentFbUser.photoURL ||
+          `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
+            currentFbUser.displayName || currentFbUser.email || 'UFRN'
+          )}`,
+        credits: 1,
+        reputation: 5.0,
+        streakDays: 1,
+        completedSwaps: 0,
+        preferredLocation: 'UFRN - Biblioteca Central Zila Mamede (BCZM)',
+        role: 'Comunidade UFRN',
+        emailVerified: false,
+      };
+      setUnifiedUser(unverifiedUser);
+      return unverifiedUser;
+    }
+
+    // Chama o backend Fastify para validar token e sincronizar créditos/perfil
+    const backendRes = await fetchUserProfile(currentToken);
+
+    const profileData = backendRes.success ? backendRes.user : null;
+    if (profileData) {
+      setBackendProfile(profileData);
+    }
+
+    const mergedUser = {
+      id: currentFbUser.uid,
+      uid: currentFbUser.uid,
+      name:
+        profileData?.displayName ||
+        currentFbUser.displayName ||
+        currentFbUser.email?.split('@')[0] ||
+        'Leitor da Comunidade',
+      email: currentFbUser.email,
+      avatar:
+        profileData?.photoURL ||
+        currentFbUser.photoURL ||
+        `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
+          currentFbUser.displayName || currentFbUser.email || 'UFRN'
+        )}`,
+      credits: profileData?.credits ?? 1,
+      reputation: 5.0,
+      streakDays: 3,
+      completedSwaps: 0,
+      preferredLocation: 'UFRN - Biblioteca Central Zila Mamede (BCZM)',
+      role: 'Membro Universitário • UFRN',
+      emailVerified: true,
+    };
+
+    setUnifiedUser(mergedUser);
+    return mergedUser;
+  }, []);
+
+  // Monitora alterações de estado de autenticação do Firebase
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentFbUser) => {
+      setLoading(true);
+      setAuthError(null);
+
+      if (currentFbUser) {
+        setFirebaseUser(currentFbUser);
+        try {
+          const token = await currentFbUser.getIdToken();
+          await syncWithBackend(currentFbUser, token);
+        } catch (err) {
+          console.error('[AuthContext] Erro ao sincronizar usuário:', err);
+        }
+      } else {
+        setFirebaseUser(null);
+        setBackendProfile(null);
+        setUnifiedUser(null);
+        setIdToken(null);
+      }
+
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [syncWithBackend]);
+
+  // Login com E-mail e Senha
+  const loginWithEmail = async (email, password) => {
+    setAuthError(null);
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email.trim(), password);
+      const token = await userCredential.user.getIdToken();
+      await syncWithBackend(userCredential.user, token);
+      return { success: true, user: userCredential.user };
+    } catch (error) {
+      const friendlyMessage = getFirebaseErrorMessage(error.code);
+      setAuthError(friendlyMessage);
+      throw new Error(friendlyMessage);
+    }
+  };
+
+  // Cadastro de Novo Usuário com E-mail e Senha
+  const signupWithEmail = async ({ name, email, password }) => {
+    setAuthError(null);
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      
+      // Atualiza o nome exibido no perfil do Firebase
+      if (name && name.trim()) {
+        await updateProfile(userCredential.user, {
+          displayName: name.trim(),
+        });
+      }
+
+      // Envia e-mail de confirmação obrigatório
+      await sendEmailVerification(userCredential.user);
+
+      // Recarrega os dados atualizados
+      await userCredential.user.reload();
+      setFirebaseUser(auth.currentUser);
+
+      const token = await auth.currentUser?.getIdToken();
+      await syncWithBackend(auth.currentUser, token);
+
+      return {
+        success: true,
+        user: auth.currentUser,
+        requiresVerification: true,
+      };
+    } catch (error) {
+      const friendlyMessage = getFirebaseErrorMessage(error.code);
+      setAuthError(friendlyMessage);
+      throw new Error(friendlyMessage);
+    }
+  };
+
+  // Login com Conta Google
+  const loginWithGoogle = async () => {
+    setAuthError(null);
+    try {
+      const userCredential = await signInWithPopup(auth, googleProvider);
+      const token = await userCredential.user.getIdToken();
+      await syncWithBackend(userCredential.user, token);
+      return { success: true, user: userCredential.user };
+    } catch (error) {
+      if (error.code === 'auth/popup-closed-by-user') {
+        return { success: false, cancelled: true };
+      }
+      const friendlyMessage = getFirebaseErrorMessage(error.code);
+      setAuthError(friendlyMessage);
+      throw new Error(friendlyMessage);
+    }
+  };
+
+  // Envio de e-mail para redefinição de senha
+  const sendPasswordReset = async (email) => {
+    setAuthError(null);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      return { success: true };
+    } catch (error) {
+      const friendlyMessage = getFirebaseErrorMessage(error.code);
+      setAuthError(friendlyMessage);
+      throw new Error(friendlyMessage);
+    }
+  };
+
+  // Reenviar e-mail de verificação
+  const resendVerificationEmail = async () => {
+    if (!auth.currentUser) {
+      throw new Error('Nenhum usuário conectado para reenviar verificação.');
+    }
+    try {
+      await sendEmailVerification(auth.currentUser);
+      return { success: true };
+    } catch (error) {
+      const friendlyMessage = getFirebaseErrorMessage(error.code);
+      setAuthError(friendlyMessage);
+      throw new Error(friendlyMessage);
+    }
+  };
+
+  // Checa se o usuário já verificou o e-mail após clicar no link
+  const checkEmailVerification = async () => {
+    if (!auth.currentUser) return false;
+    try {
+      await auth.currentUser.reload();
+      const reloadedUser = auth.currentUser;
+      setFirebaseUser(reloadedUser);
+
+      if (reloadedUser.emailVerified) {
+        const freshToken = await reloadedUser.getIdToken(true);
+        await syncWithBackend(reloadedUser, freshToken);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('[AuthContext] Falha ao recarregar status do usuário:', error);
+      return false;
+    }
+  };
+
+  // Logout seguro
+  const logout = async () => {
+    setAuthError(null);
+    try {
+      await signOut(auth);
+      setFirebaseUser(null);
+      setBackendProfile(null);
+      setUnifiedUser(null);
+      setIdToken(null);
+    } catch (error) {
+      console.error('[AuthContext] Erro ao encerrar sessão:', error);
+    }
+  };
+
+  // Atualizar saldo de créditos no estado local e sincronizar
+  const updateUserCredits = (newCredits) => {
+    setUnifiedUser((prev) => (prev ? { ...prev, credits: newCredits } : prev));
+    setBackendProfile((prev) => (prev ? { ...prev, credits: newCredits } : prev));
+  };
+
+  const isEmailVerified = Boolean(firebaseUser?.emailVerified);
+  const isAuthenticated = Boolean(firebaseUser);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        firebaseUser,
+        backendProfile,
+        user: unifiedUser,
+        idToken,
+        loading,
+        authError,
+        isAuthenticated,
+        isEmailVerified,
+        loginWithEmail,
+        signupWithEmail,
+        loginWithGoogle,
+        sendPasswordReset,
+        resendVerificationEmail,
+        checkEmailVerification,
+        logout,
+        updateUserCredits,
+        syncWithBackend,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth deve ser utilizado dentro de um AuthProvider');
+  }
+  return context;
+}

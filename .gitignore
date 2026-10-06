@@ -5,3 +5,9 @@ front/node_modules
 /back/.env
 /back/.env.*
 !/back/.env.example
+/node_modules/
+firebase-debug.log
+firestore-debug.log
+firebase.json
+firestore.rules
+*/.env

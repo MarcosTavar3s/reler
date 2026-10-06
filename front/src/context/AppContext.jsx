@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { INITIAL_BOOKS, INITIAL_SWAPS, CURRENT_USER } from '../data/mockData';
+import { useAuth } from './AuthContext';
 
 const AppContext = createContext(null);
 
@@ -10,11 +11,25 @@ const STORAGE_KEYS = {
 };
 
 export function AppProvider({ children }) {
+  const auth = useAuth();
+  const authUser = auth?.user;
+
   // Estado do Usuário Logado (RF01, RF04)
   const [user, setUser] = useState(() => {
+    if (authUser) return authUser;
     const saved = localStorage.getItem(STORAGE_KEYS.USER);
     return saved ? JSON.parse(saved) : CURRENT_USER;
   });
+
+  useEffect(() => {
+    if (authUser) {
+      setUser((prev) => ({
+        ...prev,
+        ...authUser,
+        credits: authUser.credits !== undefined ? authUser.credits : prev.credits,
+      }));
+    }
+  }, [authUser]);
 
   // Estado dos Livros (RF02 - Gestão de Acervo)
   const [books, setBooks] = useState(() => {
