@@ -1,0 +1,30 @@
+import { buildApp } from './app.js';
+import { config } from './config.js';
+import { firebaseAuth, firestore } from './firebase.js';
+import { createUserRepository } from './auth/user-repository.js';
+
+const userRepository = createUserRepository(firestore);
+const app = buildApp(
+  {
+    verifyIdToken: async (idToken) => {
+      const decodedToken = await firebaseAuth.verifyIdToken(idToken, true);
+
+      return {
+        uid: decodedToken.uid,
+        email: decodedToken.email ?? null,
+        emailVerified: decodedToken.email_verified === true,
+        displayName: decodedToken.name ?? null,
+        photoURL: decodedToken.picture ?? null,
+      };
+    },
+    ensureProfile: userRepository.ensureProfile,
+  },
+  config.WEB_ORIGIN,
+);
+
+try {
+  await app.listen({ host: config.HOST, port: config.PORT });
+} catch (error) {
+  app.log.error(error, 'Falha ao iniciar a API.');
+  process.exitCode = 1;
+}
