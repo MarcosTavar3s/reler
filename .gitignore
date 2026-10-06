@@ -1,2 +1,7 @@
 # node modules
 front/node_modules
+/back/node_modules/
+/back/dist/
+/back/.env
+/back/.env.*
+!/back/.env.example
