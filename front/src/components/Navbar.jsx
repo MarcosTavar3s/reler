@@ -7,7 +7,6 @@ import {
   Plus, 
   Zap, 
   Star, 
-  RotateCcw,
   Sparkles,
   ChevronDown,
   LogOut,
@@ -30,8 +29,7 @@ export default function Navbar() {
     setIsBookFormOpen, 
     setBookToEdit,
     setIsHowItWorksOpen,
-    setIsProfileModalOpen,
-    resetDemoData
+    setIsProfileModalOpen
   } = useApp();
 
   const [showCreditsInfo, setShowCreditsInfo] = useState(false);
@@ -115,7 +113,7 @@ export default function Navbar() {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors"
             >
               <HelpCircle className="w-4 h-4" />
-              <span>Regras 1:1</span>
+              <span>Como funciona</span>
             </button>
           </nav>
 
@@ -270,15 +268,6 @@ export default function Navbar() {
                 </div>
               )}
             </div>
-
-            {/* Botão Reset Demo (útil para avaliadores) */}
-            <button
-              onClick={resetDemoData}
-              className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-              title="Restaurar dados iniciais da demonstração"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
           </div>
 
         </div>
@@ -328,7 +317,7 @@ export default function Navbar() {
             className="flex items-center gap-1 py-1 px-2 text-slate-500"
           >
             <HelpCircle className="w-4 h-4" />
-            <span>Ajuda</span>
+            <span>Como funciona</span>
           </button>
           <button
             onClick={logout}

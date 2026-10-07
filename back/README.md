@@ -34,6 +34,7 @@ A API fica disponível em `http://localhost:3001`. Outros comandos:
 ```bash
 npm test
 npm run typecheck
+npm run seed     # Popula o Firestore com usuários e acervo da comunidade
 npm run build
 npm start
 ```
@@ -77,9 +78,30 @@ O endpoint `GET /auth/me` exige token válido e e-mail verificado. No primeiro a
 
 ## Endpoints
 
+### Autenticação & Perfil
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
 | `GET` | `/health` | Público | Verifica se a API está ativa |
-| `GET` | `/auth/me` | Firebase ID token + e-mail verificado | Retorna ou inicializa o perfil do usuário autenticado |
+| `GET` | `/auth/me` | Autenticado + verificado | Retorna ou inicializa o perfil do usuário no Firestore |
+| `PATCH` | `/auth/profile` | Autenticado + verificado | Atualiza dados do perfil (nome, foto, local preferido, bio, contato) |
 
-Erros de autenticação usam o formato `{ "error": { "code": "...", "message": "..." } }`. Token ausente/inválido retorna `401`; e-mail não verificado retorna `403`.
+### Gestão de Acervo (Livros)
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| `GET` | `/books` | Autenticado + verificado | Lista livros disponíveis na comunidade com distâncias relativas ao usuário |
+| `POST` | `/books` | Autenticado + verificado | Cadastra um novo exemplar ligado ao usuário e credita +1 crédito de troca |
+| `PATCH` | `/books/:id` | Dono do livro | Atualiza informações e ficha do livro próprio |
+| `PATCH` | `/books/:id/status` | Dono do livro | Pausa ou reativa a disponibilidade do livro para trocas |
+| `DELETE` | `/books/:id` | Dono do livro | Remove o livro do acervo pessoal (não permitido se em negociação) |
+
+### Trocas 1:1 & Chat
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| `GET` | `/swaps` | Autenticado + verificado | Lista trocas recebidas e enviadas do usuário autenticado |
+| `POST` | `/swaps` | Autenticado + verificado | Propõe troca 1:1 (consome 1 crédito e coloca ambos os livros em negociação) |
+| `POST` | `/swaps/:id/accept` | Destinatário da proposta | Aceita a proposta de troca para combinar encontro presencial |
+| `POST` | `/swaps/:id/cancel` | Participante | Cancela ou recusa a proposta, liberando os livros e devolvendo o crédito |
+| `POST` | `/swaps/:id/complete` | Participante | Conclui a troca bilateral, registra avaliação (1 a 5 estrelas) e renova créditos |
+| `POST` | `/swaps/:id/messages` | Participante | Envia mensagem no chat da negociação para combinar ponto e horário |
+
+Erros de autenticação e validação usam o formato padronizado `{ "error": { "code": "...", "message": "..." } }`. Token ausente/inválido retorna `401`; e-mail não verificado retorna `403`.

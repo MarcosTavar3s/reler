@@ -1,40 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { authenticatePreHandler, unauthorized } from './guard.js';
 import type { AuthenticatedUser, UserProfile } from './types.js';
-
-declare module 'fastify' {
-  interface FastifyRequest {
-    authUser: AuthenticatedUser | null;
-  }
-}
 
 export interface AuthDependencies {
   verifyIdToken: (idToken: string) => Promise<AuthenticatedUser>;
   ensureProfile: (user: AuthenticatedUser) => Promise<unknown>;
   updateProfile?: (uid: string, data: Partial<UserProfile>) => Promise<unknown>;
-}
-
-function unauthorized(reply: FastifyReply, code: string, message: string) {
-  return reply.code(401).send({ error: { code, message } });
-}
-
-async function authenticatePreHandler(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  verifyIdToken: (idToken: string) => Promise<AuthenticatedUser>,
-) {
-  const authorization = request.headers.authorization;
-  const match = authorization?.match(/^Bearer ([^\s]+)$/i);
-
-  if (!match) {
-    return unauthorized(reply, 'UNAUTHENTICATED', 'Envie um Firebase ID token Bearer.');
-  }
-
-  try {
-    request.authUser = await verifyIdToken(match[1]);
-  } catch {
-    return unauthorized(reply, 'INVALID_TOKEN', 'O Firebase ID token é inválido ou expirou.');
-  }
 }
 
 const updateProfileSchema = z.object({

@@ -14,8 +14,11 @@ import {
   Share2,
   Sparkles
 } from 'lucide-react';
-import { CONDITIONS } from '../data/mockData';
+import { CONDITIONS } from '../data/constants';
 import { useApp } from '../context/AppContext';
+import relerSimbolo from '../assets/REler-simbolo.svg';
+
+const DEFAULT_COVER = 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&auto=format&fit=crop&q=80';
 
 export default function BookDetailModal() {
   const { 
@@ -79,7 +82,7 @@ export default function BookDetailModal() {
             <div className="w-full md:w-56 shrink-0 flex flex-col items-center">
               <div className="relative aspect-[3/4] w-48 md:w-full rounded-2xl overflow-hidden shadow-xl border border-slate-200/80 bg-slate-100">
                 <img
-                  src={book.coverUrl}
+                  src={book.coverUrl || DEFAULT_COVER}
                   alt={book.title}
                   className="w-full h-full object-cover"
                 />
@@ -157,7 +160,7 @@ export default function BookDetailModal() {
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <img
-                    src={book.ownerAvatar}
+                    src={book.ownerAvatar || relerSimbolo}
                     alt={book.ownerName}
                     className="w-11 h-11 rounded-full object-cover ring-2 ring-brand-500/20"
                   />

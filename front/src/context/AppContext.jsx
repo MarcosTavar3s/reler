@@ -1,47 +1,37 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { INITIAL_BOOKS, INITIAL_SWAPS, CURRENT_USER } from '../data/mockData';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from './AuthContext';
+import { createBackendApi } from '../services/backendApi';
 
 const AppContext = createContext(null);
 
-const STORAGE_KEYS = {
-  BOOKS: 'livro_livre_books_v1',
-  SWAPS: 'livro_livre_swaps_v1',
-  USER: 'livro_livre_user_v1',
-};
+// Intervalos de sincronização com o backend (ms)
+const BACKGROUND_REFRESH_MS = 30000;
+const CHAT_REFRESH_MS = 5000;
 
 export function AppProvider({ children }) {
   const auth = useAuth();
-  const authUser = auth?.user;
+  // O usuário vem do backend (Firestore) via AuthContext; nada é guardado localmente.
+  const user = auth?.user;
+  const firebaseUser = auth?.firebaseUser;
+  const refreshProfile = auth?.refreshProfile;
 
-  // Estado do Usuário Logado (RF01, RF04)
-  const [user, setUser] = useState(() => {
-    if (authUser) return authUser;
-    const saved = localStorage.getItem(STORAGE_KEYS.USER);
-    return saved ? JSON.parse(saved) : CURRENT_USER;
-  });
+  // Todas as chamadas são feitas em nome do usuário logado, com o ID token do Firebase.
+  const api = useMemo(
+    () => createBackendApi(() => firebaseUser?.getIdToken()),
+    [firebaseUser]
+  );
 
+  // Limpa resquícios da versão anterior, que guardava dados fictícios no navegador.
   useEffect(() => {
-    if (authUser) {
-      setUser((prev) => ({
-        ...prev,
-        ...authUser,
-        credits: authUser.credits !== undefined ? authUser.credits : prev.credits,
-      }));
-    }
-  }, [authUser]);
+    ['livro_livre_books_v1', 'livro_livre_swaps_v1', 'livro_livre_user_v1'].forEach((key) =>
+      localStorage.removeItem(key)
+    );
+  }, []);
 
-  // Estado dos Livros (RF02 - Gestão de Acervo)
-  const [books, setBooks] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.BOOKS);
-    return saved ? JSON.parse(saved) : INITIAL_BOOKS;
-  });
-
-  // Estado das Propostas de Troca e Chat (RF04, RF05, RF06)
-  const [swaps, setSwaps] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.SWAPS);
-    return saved ? JSON.parse(saved) : INITIAL_SWAPS;
-  });
+  // Estado dos Livros (RF02 - Gestão de Acervo) e Trocas/Chat (RF04, RF05, RF06) vindos do Firestore
+  const [books, setBooks] = useState([]);
+  const [swaps, setSwaps] = useState([]);
+  const [isDataLoading, setIsDataLoading] = useState(true);
 
   // Navegação Principal ('explore', 'my_collection', 'swaps', 'about')
   const [activeTab, setActiveTab] = useState('explore');
@@ -67,11 +57,72 @@ export function AppProvider({ children }) {
   // Notificações Toast
   const [toast, setToast] = useState(null);
 
-  const showToast = (message, type = 'success', action = null) => {
+  const showToast = useCallback((message, type = 'success', action = null) => {
     setToast({ id: Date.now(), message, type, action });
-  };
+  }, []);
 
   const closeToast = () => setToast(null);
+
+  // Evita repetir o aviso de "servidor indisponível" a cada ciclo de sincronização
+  const syncErrorShown = useRef(false);
+
+  const loadBooks = useCallback(async () => {
+    const nextBooks = await api.listBooks();
+    setBooks(nextBooks);
+    // Mantém o modal de detalhes coerente com o estado mais recente do livro
+    setSelectedBookForDetail((prev) =>
+      prev ? nextBooks.find((b) => b.id === prev.id) || null : prev
+    );
+  }, [api]);
+
+  const loadSwaps = useCallback(async () => {
+    setSwaps(await api.listSwaps());
+  }, [api]);
+
+  // Recarrega livros, trocas e saldo/reputação do usuário a partir do backend
+  const refreshData = useCallback(async () => {
+    try {
+      await Promise.all([loadBooks(), loadSwaps()]);
+      if (refreshProfile) await refreshProfile();
+      syncErrorShown.current = false;
+    } catch (error) {
+      if (!syncErrorShown.current) {
+        syncErrorShown.current = true;
+        showToast(error.message || 'Não foi possível sincronizar com o servidor.', 'error');
+      }
+    } finally {
+      setIsDataLoading(false);
+    }
+  }, [loadBooks, loadSwaps, refreshProfile, showToast]);
+
+  // Carga inicial + sincronização periódica (e ao voltar para a aba do navegador)
+  useEffect(() => {
+    refreshData();
+
+    const interval = setInterval(() => {
+      if (!document.hidden) refreshData();
+    }, BACKGROUND_REFRESH_MS);
+    const onVisible = () => {
+      if (!document.hidden) refreshData();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refreshData]);
+
+  // Na aba de trocas, atualiza as conversas com mais frequência
+  useEffect(() => {
+    if (activeTab !== 'swaps') return undefined;
+
+    const interval = setInterval(() => {
+      if (!document.hidden) loadSwaps().catch(() => {});
+    }, CHAT_REFRESH_MS);
+
+    return () => clearInterval(interval);
+  }, [activeTab, loadSwaps]);
 
   // Atualização das informações do perfil do usuário
   const updateProfileInfo = async (profileData) => {
@@ -79,10 +130,6 @@ export function AppProvider({ children }) {
       if (auth?.updateUserData) {
         await auth.updateUserData(profileData);
       }
-      setUser((prev) => ({
-        ...prev,
-        ...profileData,
-      }));
       showToast('Informações e perfil atualizados com sucesso!', 'success');
       return true;
     } catch (error) {
@@ -91,248 +138,130 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Persistência no LocalStorage
-  useEffect(() => {
+  // Ações de Gestão de Acervo (RF02). O backend aplica as regras (dono, créditos, status).
+  const addBook = async (newBookData) => {
     try {
-      localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(books));
-    } catch (e) {
-      console.warn('Erro ao salvar livros no localStorage:', e);
+      const newBook = await api.createBook(newBookData);
+      await refreshData();
+      showToast(`Livro "${newBook.title}" cadastrado com sucesso! Você ganhou +1 Crédito de Troca ⚡!`, 'success');
+      return newBook;
+    } catch (error) {
+      showToast(error.message, 'error');
+      return null;
     }
-  }, [books]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.SWAPS, JSON.stringify(swaps));
-    } catch (e) {
-      console.warn('Erro ao salvar trocas no localStorage:', e);
-    }
-  }, [swaps]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
-    } catch (e) {
-      console.warn('Erro ao salvar usuário no localStorage:', e);
-    }
-  }, [user]);
-
-  // Ações de Gestão de Acervo (RF02)
-  const addBook = (newBookData) => {
-    const newBook = {
-      id: `book-${Date.now()}`,
-      ...newBookData,
-      ownerId: user.id,
-      ownerName: user.name,
-      ownerAvatar: user.avatar,
-      ownerReputation: user.reputation,
-      distanceKm: 0.1,
-      status: 'disponivel',
-      viewsCount: 0,
-      createdAt: new Date().toISOString(),
-    };
-
-    setBooks((prev) => [newBook, ...prev]);
-
-    // Recompensa de crédito por adicionar um livro ao acervo.
-    setUser((prev) => ({
-      ...prev,
-      credits: prev.credits + 1,
-    }));
-
-    showToast(`Livro "${newBook.title}" cadastrado com sucesso! Você ganhou +1 Crédito de Troca ⚡!`, 'success');
-    return newBook;
   };
 
-  const updateBook = (bookId, updatedData) => {
-    setBooks((prev) =>
-      prev.map((b) => (b.id === bookId ? { ...b, ...updatedData, updatedAt: new Date().toISOString() } : b))
-    );
-    showToast('Exemplar atualizado com sucesso!', 'info');
+  const updateBook = async (bookId, updatedData) => {
+    try {
+      await api.updateBook(bookId, updatedData);
+      await loadBooks();
+      showToast('Exemplar atualizado com sucesso!', 'info');
+      return true;
+    } catch (error) {
+      showToast(error.message, 'error');
+      return false;
+    }
   };
 
-  const deleteBook = (bookId) => {
+  const deleteBook = async (bookId) => {
     const bookToDelete = books.find((b) => b.id === bookId);
-    setBooks((prev) => prev.filter((b) => b.id !== bookId));
-    if (selectedBookForDetail && selectedBookForDetail.id === bookId) {
-      setSelectedBookForDetail(null);
+    try {
+      await api.deleteBook(bookId);
+      await loadBooks();
+      if (selectedBookForDetail && selectedBookForDetail.id === bookId) {
+        setSelectedBookForDetail(null);
+      }
+      showToast(`"${bookToDelete ? bookToDelete.title : 'Livro'}" foi removido do seu acervo.`, 'info');
+    } catch (error) {
+      showToast(error.message, 'error');
     }
-    showToast(`"${bookToDelete ? bookToDelete.title : 'Livro'}" foi removido do seu acervo.`, 'info');
   };
 
-  const toggleBookAvailability = (bookId) => {
-    setBooks((prev) =>
-      prev.map((b) => {
-        if (b.id === bookId) {
-          const nextStatus = b.status === 'disponivel' ? 'pausado' : 'disponivel';
-          showToast(
-            nextStatus === 'disponivel' ? 'Livro reativado para trocas!' : 'Livro pausado temporariamente.',
-            'info'
-          );
-          return { ...b, status: nextStatus };
-        }
-        return b;
-      })
-    );
+  const toggleBookAvailability = async (bookId) => {
+    const book = books.find((b) => b.id === bookId);
+    if (!book) return;
+
+    const nextStatus = book.status === 'disponivel' ? 'pausado' : 'disponivel';
+    try {
+      await api.setBookStatus(bookId, nextStatus);
+      await loadBooks();
+      showToast(
+        nextStatus === 'disponivel' ? 'Livro reativado para trocas!' : 'Livro pausado temporariamente.',
+        'info'
+      );
+    } catch (error) {
+      showToast(error.message, 'error');
+    }
   };
 
   // Ações de Proposta de Troca 1:1 e Créditos (RF04, RF05, RF06)
-  const proposeSwap = ({ requestedBook, offeredBook, meetingPoint, message }) => {
-    if (user.credits < 1) {
-      showToast('Você não possui créditos de troca suficientes (necessário 1 ⚡). Cadastre novos livros para ganhar mais!', 'error');
+  const proposeSwap = async ({ requestedBook, offeredBook, meetingPoint, message }) => {
+    try {
+      const newSwap = await api.proposeSwap({
+        requestedBookId: requestedBook.id,
+        offeredBookId: offeredBook.id,
+        meetingPoint,
+        message,
+      });
+      await refreshData();
+      showToast(`Proposta de troca enviada para ${requestedBook.ownerName}! 1 Crédito de troca utilizado.`, 'success');
+      return newSwap;
+    } catch (error) {
+      showToast(error.message, 'error');
       return false;
     }
-
-    const newSwap = {
-      id: `swap-${Date.now()}`,
-      type: 'enviada',
-      otherUser: {
-        id: requestedBook.ownerId,
-        name: requestedBook.ownerName,
-        avatar: requestedBook.ownerAvatar,
-        reputation: requestedBook.ownerReputation,
-      },
-      requestedBook: {
-        id: requestedBook.id,
-        title: requestedBook.title,
-        coverUrl: requestedBook.coverUrl,
-        author: requestedBook.author,
-      },
-      offeredBook: {
-        id: offeredBook.id,
-        title: offeredBook.title,
-        coverUrl: offeredBook.coverUrl,
-        author: offeredBook.author,
-      },
-      status: 'pendente',
-      meetingPoint: meetingPoint || requestedBook.location,
-      scheduledDate: null,
-      messages: message
-        ? [
-            {
-              id: `msg-${Date.now()}`,
-              senderId: user.id,
-              senderName: user.name,
-              text: message,
-              timestamp: new Date().toISOString(),
-            },
-          ]
-        : [],
-      createdAt: new Date().toISOString(),
-    };
-
-    // Deduz 1 crédito
-    setUser((prev) => ({
-      ...prev,
-      credits: Math.max(0, prev.credits - 1),
-    }));
-
-    // Atualiza status do livro do usuário para em_negociacao
-    setBooks((prev) =>
-      prev.map((b) => {
-        if (b.id === offeredBook.id) return { ...b, status: 'em_negociacao' };
-        if (b.id === requestedBook.id) return { ...b, status: 'em_negociacao' };
-        return b;
-      })
-    );
-
-    setSwaps((prev) => [newSwap, ...prev]);
-    showToast(`Proposta de troca enviada para ${requestedBook.ownerName}! 1 Crédito de troca utilizado.`, 'success');
-    return newSwap;
   };
 
-  const acceptSwap = (swapId) => {
-    setSwaps((prev) =>
-      prev.map((s) => (s.id === swapId ? { ...s, status: 'aceita' } : s))
-    );
-    showToast('Proposta de troca aceita! Combine o encontro pelo chat.', 'success');
-  };
-
-  const cancelSwap = (swapId) => {
-    const swap = swaps.find((s) => s.id === swapId);
-    if (!swap) return;
-
-    // Devolve o crédito se era proposta enviada
-    if (swap.type === 'enviada') {
-      setUser((prev) => ({ ...prev, credits: prev.credits + 1 }));
+  // Executa uma transição de estado da troca no backend e ressincroniza tudo
+  // (livros e créditos de ambos os lados mudam junto com a troca).
+  const runSwapAction = async (action, successMessage, successType) => {
+    try {
+      await action();
+      await refreshData();
+      showToast(successMessage, successType);
+      return true;
+    } catch (error) {
+      showToast(error.message, 'error');
+      // O estado pode ter mudado do outro lado; atualiza para refletir a realidade.
+      refreshData();
+      return false;
     }
-
-    // Libera os livros
-    setBooks((prev) =>
-      prev.map((b) => {
-        if (b.id === swap.offeredBook.id || b.id === swap.requestedBook.id) {
-          return { ...b, status: 'disponivel' };
-        }
-        return b;
-      })
-    );
-
-    setSwaps((prev) =>
-      prev.map((s) => (s.id === swapId ? { ...s, status: 'recusada' } : s))
-    );
-    showToast('Troca cancelada.', 'info');
   };
 
-  const completeSwap = (swapId, rating, feedback) => {
-    const swap = swaps.find((s) => s.id === swapId);
-    if (!swap) return;
-
-    // Marca livros como 'trocado'
-    setBooks((prev) =>
-      prev.map((b) => {
-        if (b.id === swap.offeredBook.id || b.id === swap.requestedBook.id) {
-          return { ...b, status: 'trocado' };
-        }
-        return b;
-      })
+  const acceptSwap = (swapId) =>
+    runSwapAction(
+      () => api.acceptSwap(swapId),
+      'Proposta de troca aceita! Combine o encontro pelo chat.',
+      'success'
     );
 
-    // Conclui a troca e premia o usuário com renovação de créditos (RF04, RF06)
-    setSwaps((prev) =>
-      prev.map((s) => (s.id === swapId ? { ...s, status: 'concluida', rating, feedback } : s))
+  const cancelSwap = (swapId) =>
+    runSwapAction(() => api.cancelSwap(swapId), 'Troca cancelada.', 'info');
+
+  const completeSwap = (swapId, rating, feedback) =>
+    runSwapAction(
+      () => api.completeSwap(swapId, rating, feedback),
+      'Troca concluída com sucesso! Avaliação registrada! 🎉',
+      'success'
     );
 
-    setUser((prev) => ({
-      ...prev,
-      credits: prev.credits + 1, // Renovação do crédito pós-troca concluída!
-      completedSwaps: prev.completedSwaps + 1,
-    }));
+  const sendMessageInSwap = async (swapId, text) => {
+    if (!text || !text.trim()) return false;
 
-    showToast('Troca concluída com sucesso! +1 Crédito de Troca renovado e avaliação registrada! 🎉', 'success');
-  };
-
-  const sendMessageInSwap = (swapId, text) => {
-    if (!text || !text.trim()) return;
-
-    const newMessage = {
-      id: `msg-${Date.now()}`,
-      senderId: user.id,
-      senderName: user.name,
-      text: text.trim(),
-      timestamp: new Date().toISOString(),
-    };
-
-    setSwaps((prev) =>
-      prev.map((s) => {
-        if (s.id === swapId) {
-          return {
-            ...s,
-            messages: [...(s.messages || []), newMessage],
-          };
-        }
-        return s;
-      })
-    );
-  };
-
-  // Reset para estado inicial da demonstração
-  const resetDemoData = () => {
-    localStorage.removeItem(STORAGE_KEYS.BOOKS);
-    localStorage.removeItem(STORAGE_KEYS.SWAPS);
-    localStorage.removeItem(STORAGE_KEYS.USER);
-    setBooks(INITIAL_BOOKS);
-    setSwaps(INITIAL_SWAPS);
-    setUser(CURRENT_USER);
-    showToast('Dados de demonstração restaurados com sucesso!', 'info');
+    try {
+      const message = await api.sendSwapMessage(swapId, text.trim());
+      setSwaps((prev) =>
+        prev.map((s) =>
+          s.id === swapId && !(s.messages || []).some((m) => m.id === message.id)
+            ? { ...s, messages: [...(s.messages || []), message] }
+            : s
+        )
+      );
+      return true;
+    } catch (error) {
+      showToast(error.message, 'error');
+      return false;
+    }
   };
 
   // Limpar filtros de busca
@@ -346,6 +275,8 @@ export function AppProvider({ children }) {
     setOnlyAvailable(true);
   };
 
+  if (!user) return null;
+
   // Contadores para o Meu Acervo
   const myBooks = books.filter((b) => b.ownerId === user.id);
   const myAvailableBooks = myBooks.filter((b) => b.status === 'disponivel');
@@ -356,13 +287,14 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         user,
-        setUser,
         books,
         myBooks,
         myAvailableBooks,
         myNegotiatingBooks,
         myCompletedBooks,
         swaps,
+        isDataLoading,
+        refreshData,
         activeTab,
         setActiveTab,
         // Filtros
@@ -412,7 +344,6 @@ export function AppProvider({ children }) {
         toast,
         showToast,
         closeToast,
-        resetDemoData,
       }}
     >
       {children}

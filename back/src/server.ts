@@ -2,6 +2,8 @@ import { buildApp } from './app.js';
 import { config } from './config.js';
 import { firebaseAuth, firestore } from './firebase.js';
 import { createUserRepository } from './auth/user-repository.js';
+import { createBookRepository } from './books/repository.js';
+import { createSwapRepository } from './swaps/repository.js';
 
 const userRepository = createUserRepository(firestore);
 const app = buildApp(
@@ -22,6 +24,10 @@ const app = buildApp(
   },
   config.WEB_ORIGIN,
   config.FIREBASE_STORAGE_BUCKET ?? `${config.FIREBASE_PROJECT_ID}.appspot.com`,
+  {
+    books: createBookRepository(firestore),
+    swaps: createSwapRepository(firestore),
+  },
 );
 
 try {

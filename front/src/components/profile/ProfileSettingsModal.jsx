@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
-import { MEETING_POINTS, CATEGORIES } from '../../data/mockData';
+import { MEETING_POINTS, CATEGORIES } from '../../data/constants';
 import { uploadAvatar, validateAvatarImage } from '../../services/avatarUpload';
 import relerSimbolo from '../../assets/REler-simbolo.svg';
 

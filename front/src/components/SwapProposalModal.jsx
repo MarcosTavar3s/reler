@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   ArrowRightLeft, 
@@ -10,7 +10,7 @@ import {
   MessageSquare,
   ShieldCheck 
 } from 'lucide-react';
-import { MEETING_POINTS } from '../data/mockData';
+import { MEETING_POINTS } from '../data/constants';
 import { useApp } from '../context/AppContext';
 
 export default function SwapProposalModal() {
@@ -33,6 +33,20 @@ export default function SwapProposalModal() {
   const [message, setMessage] = useState(
     'Olá! Tenho muito interesse neste livro. Gostaria de propor uma troca 1:1 pelo meu exemplar. Podemos combinar o encontro!'
   );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Sincroniza o livro oferecido padrão e o local sugerido sempre que abrir o modal de proposta
+  useEffect(() => {
+    if (selectedBookForSwap) {
+      if (
+        myAvailableBooks.length > 0 &&
+        (!selectedOfferedBookId || !myAvailableBooks.some((b) => b.id === selectedOfferedBookId))
+      ) {
+        setSelectedOfferedBookId(myAvailableBooks[0].id);
+      }
+      setMeetingPoint(selectedBookForSwap.location || MEETING_POINTS[0]);
+    }
+  }, [selectedBookForSwap, myAvailableBooks, selectedOfferedBookId]);
 
   if (!selectedBookForSwap) return null;
 
@@ -41,19 +55,22 @@ export default function SwapProposalModal() {
   const hasCredits = user.credits >= 1;
   const hasBooksToOffer = myAvailableBooks.length > 0;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!offeredBook) {
       alert('Selecione um livro do seu acervo para oferecer na troca 1:1.');
       return;
     }
+    if (isSubmitting) return;
 
-    const swap = proposeSwap({
+    setIsSubmitting(true);
+    const swap = await proposeSwap({
       requestedBook,
       offeredBook,
       meetingPoint,
       message,
     });
+    setIsSubmitting(false);
 
     if (swap) {
       setSelectedBookForSwap(null);

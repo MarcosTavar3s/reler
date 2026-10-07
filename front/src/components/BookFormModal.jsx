@@ -12,7 +12,7 @@ import {
   Zap,
   ExternalLink
 } from 'lucide-react';
-import { CATEGORIES, CONDITIONS, MEETING_POINTS } from '../data/mockData';
+import { CATEGORIES, CONDITIONS, MEETING_POINTS } from '../data/constants';
 import { searchBookByQuery, getPopularPresets } from '../services/bookApiService';
 import { useApp } from '../context/AppContext';
 
@@ -50,6 +50,7 @@ export default function BookFormModal() {
   const [isSearchingApi, setIsSearchingApi] = useState(false);
   const [apiResults, setApiResults] = useState([]);
   const [apiMessage, setApiMessage] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Inicializa dados quando abre em modo de edição
   useEffect(() => {
@@ -146,34 +147,49 @@ export default function BookFormModal() {
     });
   };
 
-  // Upload de Foto Local
+  // Upload de Foto Local: a imagem é reduzida (máx. 480px, JPEG) antes de ser salva com o livro,
+  // para respeitar o limite de tamanho de um documento do Firestore.
   const handleFileUpload = (e) => {
     const file = e.target.files && e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData((prev) => ({ ...prev, coverUrl: reader.result }));
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const image = new Image();
+      image.onload = () => {
+        const scale = Math.min(1, 480 / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        setFormData((prev) => ({ ...prev, coverUrl: canvas.toDataURL('image/jpeg', 0.7) }));
       };
-      reader.readAsDataURL(file);
-    }
+      image.onerror = () => alert('Não foi possível ler esta imagem. Tente outro arquivo.');
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.title.trim() || !formData.author.trim()) {
       alert('Por favor, informe ao menos o título e o autor do livro.');
       return;
     }
 
-    if (isEditMode) {
-      updateBook(bookToEdit.id, formData);
-    } else {
-      addBook(formData);
-    }
+    setIsSaving(true);
+    const saved = isEditMode
+      ? await updateBook(bookToEdit.id, formData)
+      : await addBook(formData);
+    setIsSaving(false);
+
+    // Em caso de erro o backend já exibiu o aviso; mantém o formulário aberto para correção.
+    if (!saved) return;
 
     setIsBookFormOpen(false);
     setBookToEdit(null);
   };
+
 
   const presets = getPopularPresets();
 
@@ -185,15 +201,6 @@ export default function BookFormModal() {
         <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between shrink-0">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-brand-500/30 text-brand-300 border border-brand-400/20 uppercase tracking-wider">
-                RF02 • Gestão de Acervo
-              </span>
-              {!isEditMode && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent-500/20 text-accent-300 border border-accent-400/30 flex items-center gap-1">
-                  <Zap className="w-3 h-3 text-accent-400" />
-                  +1 Crédito de Troca
-                </span>
-              )}
             </div>
             <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
               {isEditMode ? 'Editar Livro no Acervo' : 'Cadastrar Novo Livro na Estante'}
@@ -592,10 +599,13 @@ export default function BookFormModal() {
             <button
               type="submit"
               form="book-form"
-              className="flex-1 sm:flex-initial px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs sm:text-sm font-extrabold shadow-md shadow-brand-200 transition-all cursor-pointer flex items-center justify-center gap-2"
+              disabled={isSaving}
+              className="flex-1 sm:flex-initial px-6 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-60 disabled:cursor-wait text-white rounded-xl text-xs sm:text-sm font-extrabold shadow-md shadow-brand-200 transition-all cursor-pointer flex items-center justify-center gap-2"
             >
               <Check className="w-4 h-4" />
-              <span>{isEditMode ? 'Salvar Alterações' : 'Cadastrar no Meu Acervo'}</span>
+              <span>
+                {isSaving ? 'Salvando...' : isEditMode ? 'Salvar Alterações' : 'Cadastrar no Meu Acervo'}
+              </span>
             </button>
           </div>
         </div>

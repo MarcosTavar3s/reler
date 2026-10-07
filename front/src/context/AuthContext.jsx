@@ -55,6 +55,29 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
 
+  // Monta o usuário unificado (Firebase Auth + perfil do Firestore devolvido pela API)
+  const buildUnifiedUser = (currentFbUser, profileData) => ({
+    id: currentFbUser.uid,
+    uid: currentFbUser.uid,
+    name:
+      profileData?.displayName ||
+      currentFbUser.displayName ||
+      currentFbUser.email?.split('@')[0] ||
+      'Leitor da Comunidade',
+    email: currentFbUser.email,
+    avatar: profileData?.photoURL || null,
+    credits: profileData?.credits ?? 0,
+    reputation: profileData?.reputation ?? 5.0,
+    completedSwaps: profileData?.completedSwaps ?? 0,
+    preferredLocation:
+      profileData?.preferredLocation || 'UFRN - Biblioteca Central Zila Mamede (BCZM)',
+    role: profileData?.role || 'Membro Universitário • UFRN',
+    bio: profileData?.bio || '',
+    phone: profileData?.phone || '',
+    favoriteGenres: profileData?.favoriteGenres || [],
+    emailVerified: true,
+  });
+
   // Sincroniza o perfil do usuário chamando o backend /auth/me
   const syncWithBackend = useCallback(async (currentFbUser, token) => {
     if (!currentFbUser) return null;
@@ -70,7 +93,7 @@ export function AuthProvider({ children }) {
         name: currentFbUser.displayName || currentFbUser.email?.split('@')[0] || 'Usuário',
         email: currentFbUser.email,
         avatar: null,
-        credits: 1,
+        credits: 0,
         reputation: 5.0,
         completedSwaps: 0,
         preferredLocation: 'UFRN - Biblioteca Central Zila Mamede (BCZM)',
@@ -89,33 +112,25 @@ export function AuthProvider({ children }) {
       setBackendProfile(profileData);
     }
 
-    const mergedUser = {
-      id: currentFbUser.uid,
-      uid: currentFbUser.uid,
-      name:
-        profileData?.displayName ||
-        currentFbUser.displayName ||
-        currentFbUser.email?.split('@')[0] ||
-        'Leitor da Comunidade',
-      email: currentFbUser.email,
-      avatar: profileData?.photoURL || null,
-      credits: profileData?.credits ?? 1,
-      reputation: 5.0,
-      completedSwaps: 0,
-      preferredLocation:
-        profileData?.preferredLocation || 'UFRN - Biblioteca Central Zila Mamede (BCZM)',
-      role: profileData?.role || 'Membro Universitário • UFRN',
-      bio: profileData?.bio || '',
-      phone: profileData?.phone || '',
-      favoriteGenres: profileData?.favoriteGenres || [
-        'Computação & TI',
-        'Literatura Brasileira',
-      ],
-      emailVerified: true,
-    };
+    const mergedUser = buildUnifiedUser(currentFbUser, profileData);
 
     setUnifiedUser(mergedUser);
     return mergedUser;
+  }, []);
+
+  // Atualiza o perfil/saldo a partir do backend sem tocar no estado se a API estiver indisponível
+  const refreshProfile = useCallback(async () => {
+    const currentFbUser = auth.currentUser;
+    if (!currentFbUser?.emailVerified) return null;
+
+    const token = await currentFbUser.getIdToken(false);
+    const backendRes = await fetchUserProfile(token);
+    if (!backendRes.success) return null;
+
+    setBackendProfile(backendRes.user);
+    const refreshed = buildUnifiedUser(currentFbUser, backendRes.user);
+    setUnifiedUser(refreshed);
+    return refreshed;
   }, []);
 
   // Monitora alterações de estado de autenticação do Firebase
@@ -361,6 +376,7 @@ export function AuthProvider({ children }) {
         updateUserCredits,
         updateUserData,
         syncWithBackend,
+        refreshProfile,
       }}
     >
       {children}

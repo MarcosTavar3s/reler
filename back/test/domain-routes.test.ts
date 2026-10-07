@@ -1,0 +1,129 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildApp } from '../src/app.js';
+import { AppError } from '../src/errors.js';
+import type { AuthenticatedUser } from '../src/auth/types.js';
+import type { BookService } from '../src/books/types.js';
+import type { SwapService } from '../src/swaps/types.js';
+
+const verifiedUser: AuthenticatedUser = {
+  uid: 'user-123',
+  email: 'reader@example.com',
+  emailVerified: true,
+  displayName: 'Leitor',
+  photoURL: null,
+};
+
+const apps: ReturnType<typeof buildApp>[] = [];
+
+function createApp(options: { user?: AuthenticatedUser; books?: Partial<BookService>; swaps?: Partial<SwapService> } = {}) {
+  const app = buildApp(
+    {
+      verifyIdToken: vi.fn(async () => options.user ?? verifiedUser),
+      ensureProfile: vi.fn(),
+    },
+    'http://localhost:3000',
+    'demo-reler.appspot.com',
+    { books: options.books as BookService, swaps: options.swaps as SwapService },
+  );
+  apps.push(app);
+  return app;
+}
+
+const auth = { authorization: 'Bearer valid-token' };
+
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.close()));
+});
+
+describe('autenticação das rotas de dados', () => {
+  it('exige token em /books e /swaps', async () => {
+    const app = createApp({ books: { list: vi.fn() }, swaps: { list: vi.fn() } });
+
+    expect((await app.inject({ method: 'GET', url: '/books' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/swaps' })).statusCode).toBe(401);
+  });
+
+  it('bloqueia e-mail não verificado', async () => {
+    const list = vi.fn();
+    const app = createApp({ user: { ...verifiedUser, emailVerified: false }, books: { list } });
+
+    const response = await app.inject({ method: 'GET', url: '/books', headers: auth });
+
+    expect(response.statusCode).toBe(403);
+    expect(list).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /books', () => {
+  const payload = {
+    title: ' Dom Casmurro ',
+    author: 'Machado de Assis',
+    category: 'Literatura Brasileira',
+    condition: 'novo',
+    location: 'Natal - Praça de Mirassol',
+    year: '2019',
+    pages: '',
+  };
+
+  it('usa o uid do token, ignora campos de propriedade e normaliza o corpo', async () => {
+    const create = vi.fn(async (_uid: string, input) => ({ id: 'b1', ...input }));
+    const app = createApp({ books: { create } });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/books',
+      headers: auth,
+      payload: { ...payload, ownerId: 'someone-else', status: 'trocado' },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(create).toHaveBeenCalledTimes(1);
+    const [uid, input] = create.mock.calls[0];
+    expect(uid).toBe('user-123');
+    expect(input).toMatchObject({ title: 'Dom Casmurro', year: 2019, conditionNotes: '' });
+    expect(input.pages).toBeUndefined();
+    expect(input).not.toHaveProperty('ownerId');
+    expect(input).not.toHaveProperty('status');
+  });
+
+  it('rejeita categoria inválida e capa com esquema perigoso', async () => {
+    const create = vi.fn();
+    const app = createApp({ books: { create } });
+
+    const badCategory = await app.inject({
+      method: 'POST', url: '/books', headers: auth, payload: { ...payload, category: 'Outra' },
+    });
+    const badCover = await app.inject({
+      method: 'POST', url: '/books', headers: auth, payload: { ...payload, coverUrl: 'javascript:alert(1)' },
+    });
+
+    expect(badCategory.statusCode).toBe(400);
+    expect(badCover.statusCode).toBe(400);
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('erros de domínio', () => {
+  it('converte AppError no formato { error: { code, message } }', async () => {
+    const app = createApp({
+      swaps: { accept: vi.fn().mockRejectedValue(new AppError(403, 'FORBIDDEN', 'Sem permissão.')) },
+    });
+
+    const response = await app.inject({ method: 'POST', url: '/swaps/abc/accept', headers: auth, payload: {} });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toEqual({ error: { code: 'FORBIDDEN', message: 'Sem permissão.' } });
+  });
+
+  it('valida a nota ao concluir uma troca', async () => {
+    const complete = vi.fn();
+    const app = createApp({ swaps: { complete } });
+
+    const response = await app.inject({
+      method: 'POST', url: '/swaps/abc/complete', headers: auth, payload: { rating: 9 },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(complete).not.toHaveBeenCalled();
+  });
+});

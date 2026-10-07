@@ -10,7 +10,7 @@ import {
   BookOpen,
   Filter
 } from 'lucide-react';
-import { CATEGORIES, CONDITIONS, MEETING_POINTS } from '../data/mockData';
+import { CATEGORIES, CONDITIONS, MEETING_POINTS } from '../data/constants';
 import { useApp } from '../context/AppContext';
 
 export default function SearchBarAndFilters({ totalResults }) {
@@ -61,9 +61,6 @@ export default function SearchBarAndFilters({ totalResults }) {
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
             <span>Explorar Acervo da Comunidade</span>
-            <span className="text-xs font-semibold px-2.5 py-1 bg-brand-50 text-brand-700 rounded-full border border-brand-100">
-              RF03
-            </span>
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
             Descubra livros físicos disponíveis para troca direta 1:1 na UFRN e proximidades

@@ -7,7 +7,6 @@ import {
   PauseCircle, 
   PlayCircle, 
   Eye, 
-  Sparkles, 
   CheckCircle2, 
   Clock, 
   Leaf, 
@@ -16,7 +15,7 @@ import {
   BookOpen, 
   AlertTriangle 
 } from 'lucide-react';
-import { CONDITIONS } from '../data/mockData';
+import { CONDITIONS } from '../data/constants';
 import { useApp } from '../context/AppContext';
 
 export default function MyCollection() {
@@ -66,69 +65,58 @@ export default function MyCollection() {
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       
-      {/* Cabeçalho da Gestão de Acervo */}
-      <div className="bg-gradient-to-r from-slate-900 via-brand-950 to-slate-900 rounded-3xl p-6 sm:p-10 text-white shadow-xl relative overflow-hidden">
-        {/* Efeito decorativo de fundo */}
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-brand-500/10 blur-3xl pointer-events-none"></div>
+      {/* Visão geral da estante */}
+      <section className="relative overflow-hidden rounded-2xl border border-brand-900 bg-gradient-to-br from-[#0c2f33] to-[#071d25] px-5 py-6 text-white shadow-[0_14px_34px_rgba(15,74,76,0.14)] sm:px-8 sm:py-7">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border border-white/[0.08]" />
+        <div className="pointer-events-none absolute right-10 top-12 h-36 w-36 rounded-full border border-white/[0.06]" />
 
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="px-3 py-1 bg-brand-500/30 text-brand-300 text-xs font-extrabold uppercase tracking-wider rounded-full border border-brand-400/20">
-                RF02 • Gestão de Acervo Pessoal
-              </span>
-              <span className="px-3 py-1 bg-accent-500/20 text-accent-300 text-xs font-bold rounded-full border border-accent-400/30 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" />
-                Estante Virtual Ativa
-              </span>
+        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+          <div className="max-w-xl">
+            <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-brand-200">
+              <Library className="h-4 w-4" aria-hidden="true" />
+              Sua coleção pessoal
             </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
-              Minha Estante & Acervo
-            </h1>
-            <p className="text-slate-300 text-sm sm:text-base mt-2 leading-relaxed">
-              Gerencie seus livros físicos disponíveis para permuta 1:1 na comunidade. Cada livro cadastrado gera créditos e amplia o ecossistema de leitura compartilhada.
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Minha estante</h1>
+            <p className="mt-2 text-sm leading-6 text-brand-100 sm:text-base">
+              Organize seus livros, acompanhe as trocas e deixe disponíveis os títulos que quer compartilhar.
             </p>
           </div>
 
           <button
             onClick={handleOpenAdd}
-            className="flex items-center gap-2.5 px-6 py-3.5 bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-sm sm:text-base rounded-2xl shadow-lg shadow-brand-500/30 transition-all hover:scale-105 active:scale-95 shrink-0 cursor-pointer"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand-950 shadow-sm transition hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.98] cursor-pointer"
           >
-            <Plus className="w-5 h-5 stroke-[2.5]" />
-            <span>Cadastrar Novo Livro</span>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Adicionar livro
           </button>
         </div>
 
-        {/* Estatísticas do Acervo e Economia Circular (RF02, Seção 8 e 9 do PDF) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-8 pt-8 border-t border-slate-800">
-          <div className="bg-slate-800/60 backdrop-blur-md p-4 rounded-2xl border border-slate-700/60">
-            <div className="text-xs font-medium text-slate-400 mb-1">Total no Acervo</div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-white">{myBooks.length}</div>
-            <div className="text-[11px] text-slate-400 mt-1">exemplares registrados</div>
+        <div className="relative mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-5 lg:grid-cols-4">
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-brand-100"><BookOpen className="h-3.5 w-3.5" aria-hidden="true" />Na estante</div>
+            <div className="mt-2 text-2xl font-bold text-white">{myBooks.length}</div>
+            <div className="mt-0.5 text-[11px] text-brand-200/80">livros cadastrados</div>
           </div>
 
-          <div className="bg-brand-950/40 backdrop-blur-md p-4 rounded-2xl border border-brand-500/30">
-            <div className="text-xs font-medium text-brand-300 mb-1">Disponíveis p/ Troca</div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-brand-400">{myAvailableBooks.length}</div>
-            <div className="text-[11px] text-brand-300/80 mt-1">visíveis na busca</div>
+          <div className="rounded-xl border border-emerald-300/15 bg-emerald-400/[0.06] p-3.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-emerald-100"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Disponíveis</div>
+            <div className="mt-2 text-2xl font-bold text-emerald-300">{myAvailableBooks.length}</div>
+            <div className="mt-0.5 text-[11px] text-emerald-100/70">aparecem na busca</div>
           </div>
 
-          <div className="bg-accent-950/40 backdrop-blur-md p-4 rounded-2xl border border-accent-500/30">
-            <div className="text-xs font-medium text-accent-300 mb-1">Em Negociação</div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-accent-400">{myNegotiatingBooks.length}</div>
-            <div className="text-[11px] text-accent-300/80 mt-1">propostas em análise</div>
+          <div className="rounded-xl border border-sky-300/15 bg-sky-400/[0.06] p-3.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-sky-100"><Clock className="h-3.5 w-3.5" aria-hidden="true" />Em andamento</div>
+            <div className="mt-2 text-2xl font-bold text-sky-300">{myNegotiatingBooks.length}</div>
+            <div className="mt-0.5 text-[11px] text-sky-100/70">trocas em conversa</div>
           </div>
 
-          <div className="bg-blue-950/40 backdrop-blur-md p-4 rounded-2xl border border-blue-500/30">
-            <div className="text-xs font-medium text-blue-300 mb-1">Economia Gerada</div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-blue-400">R$ {estimatedSavings}</div>
-            <div className="text-[11px] text-blue-300/80 mt-1 flex items-center gap-1">
-              <Leaf className="w-3 h-3 text-brand-400" />
-              <span>{carbonAvoidedKg} kg CO₂ poupados</span>
-            </div>
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-brand-100"><Coins className="h-3.5 w-3.5" aria-hidden="true" />Economia estimada</div>
+            <div className="mt-2 text-2xl font-bold text-white">R$ {estimatedSavings}</div>
+            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-brand-200/80"><Leaf className="h-3 w-3" aria-hidden="true" />{carbonAvoidedKg} kg de CO₂ evitados</div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Barra de Filtro da Própria Estante */}
       <div className="bg-white rounded-2xl p-3 sm:p-4 shadow-xs border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">

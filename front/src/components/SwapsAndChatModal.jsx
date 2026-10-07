@@ -15,6 +15,9 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import relerSimbolo from '../assets/REler-simbolo.svg';
+
+const DEFAULT_COVER = 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&auto=format&fit=crop&q=80';
 
 export default function SwapsAndChat() {
   const { 
@@ -56,13 +59,6 @@ export default function SwapsAndChat() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-xs font-extrabold px-3 py-1 bg-brand-50 text-brand-700 rounded-full border border-brand-100 uppercase tracking-wider">
-                RF04 • RF05 • RF06
-              </span>
-              <span className="text-xs font-bold px-2.5 py-1 bg-accent-50 text-accent-800 rounded-full border border-accent-200 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-accent-500" />
-                Trocas 1:1 e Encontros
-              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Minhas Trocas & Chat de Agendamento
@@ -115,7 +111,7 @@ export default function SwapsAndChat() {
 
                     <div className="flex items-center gap-3">
                       <img
-                        src={swap.requestedBook.coverUrl}
+                        src={swap.requestedBook?.coverUrl || DEFAULT_COVER}
                         alt="Capa"
                         className="w-10 h-14 object-cover rounded-md shadow-2xs shrink-0"
                       />
@@ -146,7 +142,7 @@ export default function SwapsAndChat() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                   <div className="flex items-center gap-2">
                     <img
-                      src={currentSwap.otherUser.avatar}
+                      src={currentSwap.otherUser.avatar || relerSimbolo}
                       alt={currentSwap.otherUser.name}
                       className="w-9 h-9 rounded-full object-cover ring-2 ring-brand-500/20"
                     />
@@ -203,25 +199,25 @@ export default function SwapsAndChat() {
                 <div className="grid grid-cols-2 gap-3 bg-white p-3 rounded-2xl border border-slate-200 text-xs">
                   <div className="flex items-center gap-2">
                     <img
-                      src={currentSwap.requestedBook.coverUrl}
+                      src={currentSwap.requestedBook?.coverUrl || DEFAULT_COVER}
                       alt="Capa"
                       className="w-8 h-11 object-cover rounded shadow-2xs shrink-0"
                     />
                     <div className="min-w-0">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">Livro 1</span>
-                      <strong className="text-slate-800 block truncate">{currentSwap.requestedBook.title}</strong>
+                      <strong className="text-slate-800 block truncate">{currentSwap.requestedBook?.title}</strong>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 border-l border-slate-100 pl-3">
                     <img
-                      src={currentSwap.offeredBook.coverUrl}
+                      src={currentSwap.offeredBook?.coverUrl || DEFAULT_COVER}
                       alt="Capa"
                       className="w-8 h-11 object-cover rounded shadow-2xs shrink-0"
                     />
                     <div className="min-w-0">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">Livro 2 (Contrapartida)</span>
-                      <strong className="text-slate-800 block truncate">{currentSwap.offeredBook.title}</strong>
+                      <strong className="text-slate-800 block truncate">{currentSwap.offeredBook?.title}</strong>
                     </div>
                   </div>
                 </div>
