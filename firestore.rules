@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Funções auxiliares de autorização
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isEmailVerified() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+
+    // Coleção de perfis de usuários
+    // Leitura permitida para qualquer usuário autenticado; escrita restrita ao próprio usuário ou Admin
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+
+    // Coleção de livros (Acervo comunitário)
+    // Leitura pública dentro da plataforma para usuários logados
+    // Criação/edição restrita a usuários logados com e-mail confirmado que sejam donos do livro
+    match /books/{bookId} {
+      allow read: if isAuthenticated();
+      allow create: if isEmailVerified() && request.resource.data.ownerId == request.auth.uid;
+      allow update, delete: if isEmailVerified() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Coleção de propostas de trocas (Swaps)
+    // Apenas as partes envolvidas (solicitante ou proprietário) podem ler ou alterar a proposta
+    match /swaps/{swapId} {
+      allow read: if isAuthenticated() && (
+        resource.data.proposerId == request.auth.uid || 
+        resource.data.receiverId == request.auth.uid
+      );
+      allow create: if isEmailVerified() && request.resource.data.proposerId == request.auth.uid;
+      allow update: if isAuthenticated() && (
+        resource.data.proposerId == request.auth.uid || 
+        resource.data.receiverId == request.auth.uid
+      );
+      allow delete: if isAuthenticated() && (
+        resource.data.proposerId == request.auth.uid || 
+        resource.data.receiverId == request.auth.uid
+      );
+    }
+
+    // Bloqueia qualquer outra rota por padrão
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

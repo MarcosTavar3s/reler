@@ -201,7 +201,7 @@ export default function AuthPage() {
           )}
 
           {successMsg && (
-            <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-[#31a380]/40 text-[#007c78] text-xs flex items-start gap-2.5 animate-in fade-in">
+            <div className="mb-5 p-3.5 rounded-xl bg-brand-50 border border-[#31a380]/40 text-[#007c78] text-xs flex items-start gap-2.5 animate-in fade-in">
               <CheckCircle2 className="w-4 h-4 text-[#078d87] shrink-0 mt-0.5" />
               <div className="flex-1 font-medium leading-relaxed">{successMsg}</div>
             </div>
@@ -318,7 +318,7 @@ export default function AuthPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 py-3 px-4 bg-gradient-to-r from-[#078d87] via-[#09958a] to-[#31a380] hover:from-[#007c78] hover:via-[#078d87] hover:to-[#288c6c] text-white rounded-xl font-extrabold text-sm shadow-md shadow-[#078d87]/25 hover:shadow-lg hover:shadow-[#078d87]/35 transition-all active:scale-98 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full mt-2 py-3 px-4 bg-gradient-to-r from-[#078d87] via-[#09958a] to-[#31a380] hover:from-[#007c78] hover:via-[#078d87] hover:to-[#159b80] text-white rounded-xl font-extrabold text-sm shadow-md shadow-[#078d87]/25 hover:shadow-lg hover:shadow-[#078d87]/35 transition-all active:scale-98 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

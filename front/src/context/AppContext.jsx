@@ -62,6 +62,7 @@ export function AppProvider({ children }) {
   const [selectedBookForSwap, setSelectedBookForSwap] = useState(null);
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
   const [activeSwapForChat, setActiveSwapForChat] = useState(null);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   // Notificações Toast
   const [toast, setToast] = useState(null);
@@ -71,6 +72,24 @@ export function AppProvider({ children }) {
   };
 
   const closeToast = () => setToast(null);
+
+  // Atualização das informações do perfil do usuário
+  const updateProfileInfo = async (profileData) => {
+    try {
+      if (auth?.updateUserData) {
+        await auth.updateUserData(profileData);
+      }
+      setUser((prev) => ({
+        ...prev,
+        ...profileData,
+      }));
+      showToast('Informações e perfil atualizados com sucesso!', 'success');
+      return true;
+    } catch (error) {
+      showToast('Erro ao salvar alterações no perfil.', 'error');
+      throw error;
+    }
+  };
 
   // Persistência no LocalStorage
   useEffect(() => {
@@ -114,7 +133,7 @@ export function AppProvider({ children }) {
 
     setBooks((prev) => [newBook, ...prev]);
 
-    // Recompensa de gamificação (RF04): +1 crédito de troca e streak
+    // Recompensa de crédito por adicionar um livro ao acervo.
     setUser((prev) => ({
       ...prev,
       credits: prev.credits + 1,
@@ -386,6 +405,9 @@ export function AppProvider({ children }) {
         setIsHowItWorksOpen,
         activeSwapForChat,
         setActiveSwapForChat,
+        isProfileModalOpen,
+        setIsProfileModalOpen,
+        updateProfileInfo,
         // Notificações
         toast,
         showToast,

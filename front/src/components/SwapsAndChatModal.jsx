@@ -56,11 +56,11 @@ export default function SwapsAndChat() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-xs font-extrabold px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full border border-indigo-100 uppercase tracking-wider">
+              <span className="text-xs font-extrabold px-3 py-1 bg-brand-50 text-brand-700 rounded-full border border-brand-100 uppercase tracking-wider">
                 RF04 • RF05 • RF06
               </span>
-              <span className="text-xs font-bold px-2.5 py-1 bg-amber-50 text-amber-800 rounded-full border border-amber-200 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span className="text-xs font-bold px-2.5 py-1 bg-accent-50 text-accent-800 rounded-full border border-accent-200 flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5 text-accent-500" />
                 Trocas 1:1 e Encontros
               </span>
             </div>
@@ -87,9 +87,9 @@ export default function SwapsAndChat() {
               {swaps.map((swap) => {
                 const isSelected = currentSwap && currentSwap.id === swap.id;
                 const statusConfigs = {
-                  pendente: { label: 'Pendente', bg: 'bg-amber-50 text-amber-700 border-amber-200' },
+                  pendente: { label: 'Pendente', bg: 'bg-accent-50 text-accent-700 border-accent-200' },
                   aceita: { label: 'Aceita • Combinando', bg: 'bg-blue-50 text-blue-700 border-blue-200' },
-                  concluida: { label: 'Concluída ✓', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                  concluida: { label: 'Concluída ✓', bg: 'bg-brand-50 text-brand-700 border-brand-200' },
                   recusada: { label: 'Cancelada', bg: 'bg-slate-100 text-slate-500 border-slate-200' },
                 };
                 const statusInfo = statusConfigs[swap.status] || statusConfigs.pendente;
@@ -100,7 +100,7 @@ export default function SwapsAndChat() {
                     onClick={() => setSelectedSwapId(swap.id)}
                     className={`p-4 rounded-2xl border transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-indigo-50/70 border-indigo-300 ring-2 ring-indigo-100 shadow-sm'
+                        ? 'bg-brand-50/70 border-brand-300 ring-2 ring-brand-100 shadow-sm'
                         : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
@@ -126,7 +126,7 @@ export default function SwapsAndChat() {
                         <p className="text-[11px] text-slate-500 truncate">
                           ⇄ com {swap.offeredBook.title}
                         </p>
-                        <div className="text-[10px] text-indigo-700 font-semibold mt-1 truncate">
+                        <div className="text-[10px] text-brand-700 font-semibold mt-1 truncate">
                           Com: {swap.otherUser.name}
                         </div>
                       </div>
@@ -148,14 +148,14 @@ export default function SwapsAndChat() {
                     <img
                       src={currentSwap.otherUser.avatar}
                       alt={currentSwap.otherUser.name}
-                      className="w-9 h-9 rounded-full object-cover ring-2 ring-indigo-500/20"
+                      className="w-9 h-9 rounded-full object-cover ring-2 ring-brand-500/20"
                     />
                     <div>
                       <h3 className="text-sm font-extrabold text-slate-900">
                         {currentSwap.otherUser.name}
                       </h3>
-                      <div className="flex items-center text-xs text-amber-500 font-bold">
-                        <Star className="w-3 h-3 fill-amber-400 text-amber-400 mr-1" />
+                      <div className="flex items-center text-xs text-accent-500 font-bold">
+                        <Star className="w-3 h-3 fill-accent-400 text-accent-400 mr-1" />
                         <span>{currentSwap.otherUser.reputation} estrelas</span>
                       </div>
                     </div>
@@ -173,7 +173,7 @@ export default function SwapsAndChat() {
                         </button>
                         <button
                           onClick={() => acceptSwap(currentSwap.id)}
-                          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                          className="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl cursor-pointer"
                         >
                           Aceitar Troca
                         </button>
@@ -183,7 +183,7 @@ export default function SwapsAndChat() {
                     {currentSwap.status === 'aceita' && (
                       <button
                         onClick={() => setShowQrModal(true)}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-md shadow-emerald-200 cursor-pointer"
+                        className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-md shadow-brand-200 cursor-pointer"
                       >
                         <QrCode className="w-4 h-4" />
                         <span>Concluir Troca Presencial (RF06)</span>
@@ -191,8 +191,8 @@ export default function SwapsAndChat() {
                     )}
 
                     {currentSwap.status === 'concluida' && (
-                      <span className="px-3 py-1.5 bg-emerald-100 text-emerald-800 text-xs font-extrabold rounded-xl flex items-center gap-1">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      <span className="px-3 py-1.5 bg-brand-100 text-brand-800 text-xs font-extrabold rounded-xl flex items-center gap-1">
+                        <CheckCircle2 className="w-4 h-4 text-brand-600" />
                         <span>Troca Finalizada com Sucesso!</span>
                       </span>
                     )}
@@ -228,7 +228,7 @@ export default function SwapsAndChat() {
 
                 {/* Ponto de Encontro */}
                 <div className="mt-3 flex items-center gap-2 text-xs text-slate-600 font-medium">
-                  <MapPin className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <MapPin className="w-4 h-4 text-brand-600 shrink-0" />
                   <span>Ponto de Encontro: <strong className="text-slate-800">{currentSwap.meetingPoint}</strong></span>
                 </div>
               </div>
@@ -252,11 +252,11 @@ export default function SwapsAndChat() {
                         <div
                           className={`max-w-[80%] p-3.5 rounded-2xl text-xs sm:text-sm font-medium leading-relaxed ${
                             isMe
-                              ? 'bg-indigo-600 text-white rounded-tr-none shadow-xs'
+                              ? 'bg-brand-600 text-white rounded-tr-none shadow-xs'
                               : 'bg-white text-slate-800 border border-slate-200 rounded-tl-none shadow-2xs'
                           }`}
                         >
-                          <div className={`text-[10px] font-bold mb-0.5 ${isMe ? 'text-indigo-200' : 'text-slate-400'}`}>
+                          <div className={`text-[10px] font-bold mb-0.5 ${isMe ? 'text-brand-200' : 'text-slate-400'}`}>
                             {msg.senderName}
                           </div>
                           {msg.text}
@@ -281,12 +281,12 @@ export default function SwapsAndChat() {
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Escreva uma mensagem sobre o ponto de encontro..."
-                  className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-800 focus:bg-white focus:border-indigo-500 outline-hidden"
+                  className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-800 focus:bg-white focus:border-brand-500 outline-hidden"
                 />
                 <button
                   type="submit"
                   disabled={!chatInput.trim()}
-                  className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 text-white rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+                  className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:bg-slate-200 text-white rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
                 >
                   <Send className="w-4 h-4" />
                   <span className="hidden sm:inline text-xs font-bold">Enviar</span>
@@ -299,7 +299,7 @@ export default function SwapsAndChat() {
         </div>
       ) : (
         <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-lg mx-auto shadow-xs">
-          <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-4">
             <ArrowRightLeft className="w-8 h-8" />
           </div>
           <h3 className="text-lg font-extrabold text-slate-800 mb-1">
@@ -316,7 +316,7 @@ export default function SwapsAndChat() {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider">
+              <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200 uppercase tracking-wider">
                 RF06 • Confirmação & Reputação
               </span>
               <button
@@ -361,7 +361,7 @@ export default function SwapsAndChat() {
                     <Star
                       className={`w-7 h-7 ${
                         star <= rating
-                          ? 'fill-amber-400 text-amber-400'
+                          ? 'fill-accent-400 text-accent-400'
                           : 'text-slate-300'
                       }`}
                     />
@@ -378,8 +378,8 @@ export default function SwapsAndChat() {
               />
             </div>
 
-            <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-200 text-xs text-emerald-800 font-semibold mb-5 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div className="bg-brand-50 p-3 rounded-xl border border-brand-200 text-xs text-brand-800 font-semibold mb-5 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-brand-600 shrink-0" />
               <span>Você terá seu <strong>+1 Crédito de Troca renovado</strong> imediatamente ao finalizar!</span>
             </div>
 
@@ -392,7 +392,7 @@ export default function SwapsAndChat() {
               </button>
               <button
                 onClick={handleCompleteSwap}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-md shadow-emerald-200 cursor-pointer flex items-center gap-1.5"
+                className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors shadow-md shadow-brand-200 cursor-pointer flex items-center gap-1.5"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Confirmar Conclusão da Troca</span>

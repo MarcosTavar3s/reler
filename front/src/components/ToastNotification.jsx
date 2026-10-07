@@ -16,15 +16,15 @@ export default function ToastNotification() {
   if (!toast) return null;
 
   const icons = {
-    success: <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />,
+    success: <CheckCircle2 className="w-5 h-5 text-brand-500 shrink-0" />,
     error: <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />,
-    info: <Info className="w-5 h-5 text-indigo-500 shrink-0" />,
+    info: <Info className="w-5 h-5 text-brand-500 shrink-0" />,
   };
 
   const borders = {
-    success: 'border-emerald-200 bg-white shadow-emerald-100',
+    success: 'border-brand-200 bg-white shadow-brand-100',
     error: 'border-rose-200 bg-white shadow-rose-100',
-    info: 'border-indigo-200 bg-white shadow-indigo-100',
+    info: 'border-brand-200 bg-white shadow-brand-100',
   };
 
   return (

@@ -4,6 +4,7 @@ import {
   connectAuthEmulator,
   GoogleAuthProvider,
 } from 'firebase/auth';
+import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyFakeKeyForLocalDevelopment123456789',
@@ -19,6 +20,8 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 // Instância do Firebase Auth
 export const auth = getAuth(app);
+// Arquivos de perfil são enviados apenas para o bucket controlado pelo projeto.
+export const storage = getStorage(app);
 
 // Conecta ao emulador de Auth caso esteja configurado no .env
 const emulatorHost = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST;

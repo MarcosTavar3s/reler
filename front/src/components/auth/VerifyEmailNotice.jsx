@@ -106,16 +106,16 @@ export default function VerifyEmailNotice() {
             <div
               className={`mb-5 p-3 rounded-xl text-xs font-medium flex items-start gap-2 text-left animate-in fade-in ${
                 feedback.type === 'success'
-                  ? 'bg-emerald-50 text-[#007c78] border border-[#31a380]/40'
+                  ? 'bg-brand-50 text-[#007c78] border border-[#31a380]/40'
                   : feedback.type === 'warning'
-                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                  ? 'bg-accent-50 text-accent-800 border border-accent-200'
                   : 'bg-rose-50 text-rose-800 border border-rose-200'
               }`}
             >
               {feedback.type === 'success' ? (
                 <CheckCircle2 className="w-4 h-4 text-[#078d87] shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-accent-600 shrink-0 mt-0.5" />
               )}
               <div className="flex-1">{feedback.message}</div>
             </div>
@@ -126,7 +126,7 @@ export default function VerifyEmailNotice() {
             <button
               onClick={handleCheck}
               disabled={checking}
-              className="w-full py-3 px-4 bg-gradient-to-r from-[#078d87] via-[#09958a] to-[#31a380] hover:from-[#007c78] hover:to-[#288c6c] text-white rounded-xl font-extrabold text-sm shadow-md shadow-[#078d87]/25 hover:shadow-lg hover:shadow-[#078d87]/35 transition-all active:scale-98 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 px-4 bg-gradient-to-r from-[#078d87] via-[#09958a] to-[#31a380] hover:from-[#007c78] hover:to-[#159b80] text-white rounded-xl font-extrabold text-sm shadow-md shadow-[#078d87]/25 hover:shadow-lg hover:shadow-[#078d87]/35 transition-all active:scale-98 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
             >
               {checking ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

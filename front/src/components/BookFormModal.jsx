@@ -185,12 +185,12 @@ export default function BookFormModal() {
         <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between shrink-0">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-300 border border-indigo-400/20 uppercase tracking-wider">
+              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-brand-500/30 text-brand-300 border border-brand-400/20 uppercase tracking-wider">
                 RF02 • Gestão de Acervo
               </span>
               {!isEditMode && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center gap-1">
-                  <Zap className="w-3 h-3 text-amber-400" />
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent-500/20 text-accent-300 border border-accent-400/30 flex items-center gap-1">
+                  <Zap className="w-3 h-3 text-accent-400" />
                   +1 Crédito de Troca
                 </span>
               )}
@@ -216,19 +216,19 @@ export default function BookFormModal() {
 
           {/* Seção 1: Integração Google Books API (RF02 / Seção 7 do PDF) */}
           {!isEditMode && (
-            <div className="bg-gradient-to-br from-indigo-50/80 to-violet-50/50 p-4 sm:p-5 rounded-2xl border border-indigo-100/80">
+            <div className="bg-gradient-to-br from-brand-50/80 to-brand-50/50 p-4 sm:p-5 rounded-2xl border border-brand-100/80">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-indigo-600" />
-                  <span className="text-xs sm:text-sm font-extrabold text-indigo-950">
+                  <Sparkles className="w-4 h-4 text-brand-600" />
+                  <span className="text-xs sm:text-sm font-extrabold text-brand-950">
                     Preenchimento Automático via Google Books API
                   </span>
                 </div>
-                <span className="text-[10px] text-indigo-600 font-semibold bg-white px-2 py-0.5 rounded-md border border-indigo-100">
+                <span className="text-[10px] text-brand-600 font-semibold bg-white px-2 py-0.5 rounded-md border border-brand-100">
                   Google Books / OpenLibrary
                 </span>
               </div>
-              <p className="text-xs text-indigo-900/80 mb-3 leading-relaxed">
+              <p className="text-xs text-brand-900/80 mb-3 leading-relaxed">
                 Digite o <strong>ISBN</strong> do livro ou busque pelo <strong>título</strong> para carregar capa, autor, sinopse e ano automaticamente:
               </p>
 
@@ -241,14 +241,14 @@ export default function BookFormModal() {
                     onChange={(e) => setApiSearchQuery(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApiSearch())}
                     placeholder="Ex: 9788575225639 ou Código Limpo ou Cálculo Stewart"
-                    className="w-full pl-9 pr-3 py-2.5 bg-white text-slate-900 placeholder-slate-400 text-xs sm:text-sm rounded-xl border border-indigo-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-hidden font-medium"
+                    className="w-full pl-9 pr-3 py-2.5 bg-white text-slate-900 placeholder-slate-400 text-xs sm:text-sm rounded-xl border border-brand-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden font-medium"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => handleApiSearch()}
                   disabled={isSearchingApi || !apiSearchQuery.trim()}
-                  className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   {isSearchingApi ? (
                     <>
@@ -266,7 +266,7 @@ export default function BookFormModal() {
 
               {/* Exemplos Rápidos para Demonstração */}
               <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto text-[11px] pb-1">
-                <span className="text-indigo-800/70 font-semibold shrink-0">Exemplos rápidos:</span>
+                <span className="text-brand-800/70 font-semibold shrink-0">Exemplos rápidos:</span>
                 {presets.map((p) => (
                   <button
                     key={p.label}
@@ -275,7 +275,7 @@ export default function BookFormModal() {
                       setApiSearchQuery(p.isbn || p.title);
                       applyApiBook(p);
                     }}
-                    className="px-2 py-0.5 bg-white hover:bg-indigo-100 text-indigo-700 rounded-md border border-indigo-200 shrink-0 font-medium cursor-pointer transition-colors"
+                    className="px-2 py-0.5 bg-white hover:bg-brand-100 text-brand-700 rounded-md border border-brand-200 shrink-0 font-medium cursor-pointer transition-colors"
                   >
                     {p.label}
                   </button>
@@ -287,9 +287,9 @@ export default function BookFormModal() {
                 <div
                   className={`mt-3 p-3 rounded-xl text-xs font-medium flex items-start gap-2 ${
                     apiMessage.type === 'success'
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      ? 'bg-brand-50 text-brand-800 border border-brand-200'
                       : apiMessage.type === 'warning'
-                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                      ? 'bg-accent-50 text-accent-800 border border-accent-200'
                       : 'bg-rose-50 text-rose-800 border border-rose-200'
                   }`}
                 >
@@ -301,14 +301,14 @@ export default function BookFormModal() {
               {/* Lista de Resultados da API para Escolha */}
               {apiResults.length > 0 && (
                 <div className="mt-3 space-y-2 max-h-48 overflow-y-auto pr-1">
-                  <div className="text-[11px] font-bold text-indigo-900 uppercase tracking-wider">
+                  <div className="text-[11px] font-bold text-brand-900 uppercase tracking-wider">
                     Selecione a edição correta:
                   </div>
                   {apiResults.map((res, index) => (
                     <div
                       key={index}
                       onClick={() => applyApiBook(res)}
-                      className="p-2.5 bg-white hover:bg-indigo-50/70 border border-indigo-100 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-colors shadow-2xs"
+                      className="p-2.5 bg-white hover:bg-brand-50/70 border border-brand-100 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-colors shadow-2xs"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <img
@@ -319,14 +319,14 @@ export default function BookFormModal() {
                         <div className="min-w-0">
                           <h4 className="text-xs font-bold text-slate-900 truncate">{res.title}</h4>
                           <p className="text-[11px] text-slate-500 truncate">{res.author}</p>
-                          <div className="text-[10px] text-indigo-600 font-semibold mt-0.5">
+                          <div className="text-[10px] text-brand-600 font-semibold mt-0.5">
                             {res.publisher && `${res.publisher} • `}{res.year && `${res.year} • `}{res.isbn && `ISBN: ${res.isbn}`}
                           </div>
                         </div>
                       </div>
                       <button
                         type="button"
-                        className="px-2.5 py-1 bg-indigo-600 text-white text-[11px] font-bold rounded-lg shrink-0"
+                        className="px-2.5 py-1 bg-brand-600 text-white text-[11px] font-bold rounded-lg shrink-0"
                       >
                         Usar estes dados
                       </button>
@@ -352,7 +352,7 @@ export default function BookFormModal() {
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder="Ex: Código Limpo"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-hidden"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden"
                 />
               </div>
 
@@ -366,7 +366,7 @@ export default function BookFormModal() {
                   value={formData.author}
                   onChange={(e) => setFormData({ ...formData, author: e.target.value })}
                   placeholder="Ex: Robert C. Martin"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-hidden"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden"
                 />
               </div>
             </div>
@@ -380,7 +380,7 @@ export default function BookFormModal() {
                 <select
                   value={formData.category}
                   onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-hidden cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden cursor-pointer"
                 >
                   {CATEGORIES.filter((c) => c !== 'Todos').map((cat) => (
                     <option key={cat} value={cat}>
@@ -397,7 +397,7 @@ export default function BookFormModal() {
                 <select
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-hidden cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden cursor-pointer"
                 >
                   {MEETING_POINTS.map((pt) => (
                     <option key={pt} value={pt}>
@@ -422,7 +422,7 @@ export default function BookFormModal() {
                       onClick={() => setFormData({ ...formData, condition: cond.id })}
                       className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 ${
                         isSelected
-                          ? 'bg-indigo-50/70 border-indigo-400 ring-2 ring-indigo-200'
+                          ? 'bg-brand-50/70 border-brand-400 ring-2 ring-brand-200'
                           : 'bg-slate-50/80 border-slate-200 hover:bg-slate-100/70'
                       }`}
                     >
@@ -431,7 +431,7 @@ export default function BookFormModal() {
                         name="condition"
                         checked={isSelected}
                         onChange={() => setFormData({ ...formData, condition: cond.id })}
-                        className="mt-1 text-indigo-600 focus:ring-indigo-500"
+                        className="mt-1 text-brand-600 focus:ring-brand-500"
                       />
                       <div>
                         <div className="text-xs font-bold text-slate-900">{cond.label}</div>
@@ -455,7 +455,7 @@ export default function BookFormModal() {
                 value={formData.conditionNotes}
                 onChange={(e) => setFormData({ ...formData, conditionNotes: e.target.value })}
                 placeholder="Ex: Capítulo 2 tem pequenos grifos a lápis, restante sem marcas."
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-hidden"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden"
               />
             </div>
 
@@ -480,12 +480,12 @@ export default function BookFormModal() {
                     value={formData.coverUrl}
                     onChange={(e) => setFormData({ ...formData, coverUrl: e.target.value })}
                     placeholder="URL da imagem da capa (ex: https://...)"
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:border-indigo-500 outline-hidden"
+                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:border-brand-500 outline-hidden"
                   />
 
                   <div className="flex items-center gap-2">
                     <label className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer shadow-2xs transition-colors">
-                      <Upload className="w-3.5 h-3.5 text-indigo-600" />
+                      <Upload className="w-3.5 h-3.5 text-brand-600" />
                       <span>Fazer upload de foto do livro</span>
                       <input
                         type="file"
@@ -557,7 +557,7 @@ export default function BookFormModal() {
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Breve descrição do enredo ou conteúdo acadêmico para ajudar os leitores na busca..."
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-hidden"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden"
               />
             </div>
 
@@ -569,8 +569,8 @@ export default function BookFormModal() {
         <div className="p-4 sm:p-6 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
           <div className="text-xs text-slate-500 font-medium text-center sm:text-left">
             {!isEditMode ? (
-              <span className="flex items-center gap-1.5 text-indigo-700 font-bold">
-                <Sparkles className="w-4 h-4 text-amber-500" />
+              <span className="flex items-center gap-1.5 text-brand-700 font-bold">
+                <Sparkles className="w-4 h-4 text-accent-500" />
                 Você receberá +1 Crédito de Troca e +50 XP no seu perfil!
               </span>
             ) : (
@@ -592,7 +592,7 @@ export default function BookFormModal() {
             <button
               type="submit"
               form="book-form"
-              className="flex-1 sm:flex-initial px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-extrabold shadow-md shadow-indigo-200 transition-all cursor-pointer flex items-center justify-center gap-2"
+              className="flex-1 sm:flex-initial px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs sm:text-sm font-extrabold shadow-md shadow-brand-200 transition-all cursor-pointer flex items-center justify-center gap-2"
             >
               <Check className="w-4 h-4" />
               <span>{isEditMode ? 'Salvar Alterações' : 'Cadastrar no Meu Acervo'}</span>

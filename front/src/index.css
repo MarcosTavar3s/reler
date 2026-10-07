@@ -1,5 +1,32 @@
 @import "tailwindcss";
 
+/* Escala extraída da marca REler: verde-petróleo, verde e laranja. */
+@theme {
+  --color-brand-50: #effaf7;
+  --color-brand-100: #dceee8;
+  --color-brand-200: #b9ddd3;
+  --color-brand-300: #83c7b6;
+  --color-brand-400: #51af79;
+  --color-brand-500: #31a380;
+  --color-brand-600: #159b80;
+  --color-brand-700: #078d87;
+  --color-brand-800: #007c78;
+  --color-brand-900: #12323a;
+  --color-brand-950: #071317;
+
+  --color-accent-50: #fff7ed;
+  --color-accent-100: #ffecd3;
+  --color-accent-200: #ffd7a5;
+  --color-accent-300: #ffb640;
+  --color-accent-400: #ffa22b;
+  --color-accent-500: #ff8d20;
+  --color-accent-600: #e87813;
+  --color-accent-700: #ba560b;
+  --color-accent-800: #8f410c;
+  --color-accent-900: #72350d;
+  --color-accent-950: #4b2104;
+}
+
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;

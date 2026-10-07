@@ -53,6 +53,57 @@ export async function fetchUserProfile(idToken) {
 }
 
 /**
+ * Envia alterações de perfil para a rota PATCH /auth/profile do backend Fastify.
+ *
+ * @param {string} idToken Firebase JWT ID Token
+ * @param {object} profileData Dados atualizados do perfil
+ * @returns {Promise<{ success: boolean, user?: object, error?: { code: string, message: string } }>}
+ */
+export async function updateUserProfile(idToken, profileData) {
+  if (!idToken) {
+    return {
+      success: false,
+      error: { code: 'NO_TOKEN', message: 'Token de autenticação não fornecido.' },
+    };
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/profile`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(profileData),
+    });
+
+    const data = await response.json().catch(() => null);
+
+    if (response.ok && data?.user) {
+      return { success: true, user: data.user };
+    }
+
+    return {
+      success: false,
+      error: data?.error || {
+        code: `HTTP_${response.status}`,
+        message: response.statusText || 'Falha ao atualizar dados no servidor.',
+      },
+      statusCode: response.status,
+    };
+  } catch (error) {
+    console.warn('[authApi] Erro de conexão ao salvar perfil:', error.message);
+    return {
+      success: false,
+      error: {
+        code: 'NETWORK_ERROR',
+        message: 'Servidor offline. Dados salvos localmente.',
+      },
+    };
+  }
+}
+
+/**
  * Checa a saúde da API backend.
  */
 export async function checkApiHealth() {

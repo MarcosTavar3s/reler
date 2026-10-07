@@ -8,4 +8,9 @@ export interface AuthenticatedUser {
 
 export interface UserProfile extends AuthenticatedUser {
   credits: number;
+  preferredLocation?: string;
+  role?: string;
+  bio?: string;
+  phone?: string;
+  favoriteGenres?: string[];
 }

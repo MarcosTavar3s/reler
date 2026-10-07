@@ -8,6 +8,7 @@ const configSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
     WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
     FIREBASE_PROJECT_ID: z.string().min(1),
+    FIREBASE_STORAGE_BUCKET: z.string().min(1).optional(),
     FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
     FIRESTORE_EMULATOR_HOST: z.string().optional(),
   })

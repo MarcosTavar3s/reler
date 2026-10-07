@@ -39,7 +39,6 @@ export const CURRENT_USER = {
   role: 'Aluno de Ciência da Computação - UFRN',
   avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
   credits: 3, // Sistema de créditos periódicos (RF04)
-  streakDays: 7, // Gamificação estilo Duolingo
   reputation: 4.9,
   completedSwaps: 8,
   preferredLocation: 'UFRN - Biblioteca Central Zila Mamede (BCZM)',

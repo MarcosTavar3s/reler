@@ -104,7 +104,7 @@ export default function BookGrid({ onFilterCountChange }) {
           <button
             onClick={() => setViewMode('grid')}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              viewMode === 'grid' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+              viewMode === 'grid' ? 'bg-white text-brand-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
             }`}
             title="Visualização em Grade"
           >
@@ -113,7 +113,7 @@ export default function BookGrid({ onFilterCountChange }) {
           <button
             onClick={() => setViewMode('list')}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              viewMode === 'list' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+              viewMode === 'list' ? 'bg-white text-brand-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
             }`}
             title="Visualização em Lista"
           >
@@ -137,7 +137,7 @@ export default function BookGrid({ onFilterCountChange }) {
         </div>
       ) : (
         <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-lg mx-auto shadow-xs">
-          <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-4">
             <BookX className="w-8 h-8" />
           </div>
           <h3 className="text-lg font-extrabold text-slate-800 mb-1">
@@ -155,7 +155,7 @@ export default function BookGrid({ onFilterCountChange }) {
             </button>
             <button
               onClick={handleOpenAddBook}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-100 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-md shadow-brand-100 transition-all cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               <span>Cadastrar Novo Livro</span>

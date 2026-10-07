@@ -18,8 +18,10 @@ const app = buildApp(
       };
     },
     ensureProfile: userRepository.ensureProfile,
+    updateProfile: userRepository.updateProfile,
   },
   config.WEB_ORIGIN,
+  config.FIREBASE_STORAGE_BUCKET ?? `${config.FIREBASE_PROJECT_ID}.appspot.com`,
 );
 
 try {

@@ -10,7 +10,7 @@ import {
   onAuthStateChanged,
 } from 'firebase/auth';
 import { auth, googleProvider } from '../services/firebase';
-import { fetchUserProfile } from '../services/authApi';
+import { fetchUserProfile, updateUserProfile } from '../services/authApi';
 
 const AuthContext = createContext(null);
 
@@ -69,14 +69,9 @@ export function AuthProvider({ children }) {
         uid: currentFbUser.uid,
         name: currentFbUser.displayName || currentFbUser.email?.split('@')[0] || 'Usuário',
         email: currentFbUser.email,
-        avatar:
-          currentFbUser.photoURL ||
-          `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
-            currentFbUser.displayName || currentFbUser.email || 'UFRN'
-          )}`,
+        avatar: null,
         credits: 1,
         reputation: 5.0,
-        streakDays: 1,
         completedSwaps: 0,
         preferredLocation: 'UFRN - Biblioteca Central Zila Mamede (BCZM)',
         role: 'Comunidade UFRN',
@@ -103,18 +98,19 @@ export function AuthProvider({ children }) {
         currentFbUser.email?.split('@')[0] ||
         'Leitor da Comunidade',
       email: currentFbUser.email,
-      avatar:
-        profileData?.photoURL ||
-        currentFbUser.photoURL ||
-        `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
-          currentFbUser.displayName || currentFbUser.email || 'UFRN'
-        )}`,
+      avatar: profileData?.photoURL || null,
       credits: profileData?.credits ?? 1,
       reputation: 5.0,
-      streakDays: 3,
       completedSwaps: 0,
-      preferredLocation: 'UFRN - Biblioteca Central Zila Mamede (BCZM)',
-      role: 'Membro Universitário • UFRN',
+      preferredLocation:
+        profileData?.preferredLocation || 'UFRN - Biblioteca Central Zila Mamede (BCZM)',
+      role: profileData?.role || 'Membro Universitário • UFRN',
+      bio: profileData?.bio || '',
+      phone: profileData?.phone || '',
+      favoriteGenres: profileData?.favoriteGenres || [
+        'Computação & TI',
+        'Literatura Brasileira',
+      ],
       emailVerified: true,
     };
 
@@ -285,6 +281,62 @@ export function AuthProvider({ children }) {
     setBackendProfile((prev) => (prev ? { ...prev, credits: newCredits } : prev));
   };
 
+  // Atualizar informações de perfil (nome, avatar, bio, local preferido, contato, etc.)
+  const updateUserData = async (newFields) => {
+    try {
+      const patchPayload = {
+        displayName: newFields.name ?? unifiedUser?.name,
+        preferredLocation: newFields.preferredLocation ?? unifiedUser?.preferredLocation,
+        role: newFields.role ?? unifiedUser?.role,
+        bio: newFields.bio ?? unifiedUser?.bio,
+        phone: newFields.phone ?? unifiedUser?.phone,
+        favoriteGenres: newFields.favoriteGenres ?? unifiedUser?.favoriteGenres,
+      };
+      if (newFields.avatar !== undefined) {
+        patchPayload.photoURL = newFields.avatar;
+      }
+
+      const token = idToken || (await auth.currentUser?.getIdToken());
+      if (token) {
+        const response = await updateUserProfile(token, patchPayload);
+        if (!response.success) {
+          throw new Error(response.error?.message || 'Não foi possível salvar o perfil.');
+        }
+      }
+
+      const fbUpdates = {};
+      if (newFields.name && newFields.name !== auth.currentUser?.displayName) {
+        fbUpdates.displayName = newFields.name;
+      }
+      if (newFields.avatar && newFields.avatar !== auth.currentUser?.photoURL) {
+        fbUpdates.photoURL = newFields.avatar;
+      }
+      if (Object.keys(fbUpdates).length > 0 && auth.currentUser) {
+        await updateProfile(auth.currentUser, fbUpdates);
+        await auth.currentUser.reload();
+        setFirebaseUser(auth.currentUser);
+      }
+
+      const updated = {
+        ...unifiedUser,
+        name: patchPayload.displayName,
+        avatar: patchPayload.photoURL ?? unifiedUser?.avatar,
+        preferredLocation: patchPayload.preferredLocation,
+        role: patchPayload.role,
+        bio: patchPayload.bio,
+        phone: patchPayload.phone,
+        favoriteGenres: patchPayload.favoriteGenres,
+      };
+
+      setUnifiedUser(updated);
+      setBackendProfile((prev) => (prev ? { ...prev, ...patchPayload } : patchPayload));
+      return { success: true, user: updated };
+    } catch (error) {
+      console.error('[AuthContext] Erro ao atualizar perfil:', error);
+      throw error;
+    }
+  };
+
   const isEmailVerified = Boolean(firebaseUser?.emailVerified);
   const isAuthenticated = Boolean(firebaseUser);
 
@@ -307,6 +359,7 @@ export function AuthProvider({ children }) {
         checkEmailVerification,
         logout,
         updateUserCredits,
+        updateUserData,
         syncWithBackend,
       }}
     >
