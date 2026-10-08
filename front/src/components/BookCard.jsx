@@ -138,7 +138,7 @@ export default function BookCard({ book, viewMode = 'grid' }) {
                 </div>
                 <div className="flex items-center text-[11px] text-accent-500 font-bold">
                   <Star className="w-3 h-3 fill-accent-400 text-accent-400 mr-1" />
-                  <span>{book.ownerReputation}</span>
+                  <span>{book.ownerRatingCount ? book.ownerReputation + ' (' + book.ownerRatingCount + ')' : 'Sem avaliações'}</span>
                 </div>
               </div>
             </div>
@@ -162,7 +162,7 @@ export default function BookCard({ book, viewMode = 'grid' }) {
                 }`}
               >
                 <ArrowRightLeft className="w-4 h-4" />
-                <span>Trocar</span>
+                <span>Solicitar</span>
               </button>
             )}
           </div>

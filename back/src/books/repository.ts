@@ -4,8 +4,8 @@ import { AppError } from '../errors.js';
 import { distanceBetweenLocationsKm } from '../locations.js';
 import type { BookInput, BookService, BookStatus, BookView } from './types.js';
 
-/** Crédito concedido ao cadastrar um exemplar (regra do protótipo, centralizada aqui). */
-export const CREDITS_PER_NEW_BOOK = 1;
+/** Cadastro não movimenta créditos. */
+export const CREDITS_PER_NEW_BOOK = 0;
 
 const MAX_LISTED_BOOKS = 300;
 
@@ -28,6 +28,7 @@ export function createBookRepository(firestore: Firestore): BookService {
 
       return {
         id: doc.id,
+        exchangePreference: data.exchangePreference ?? 'ambos',
         title: data.title,
         author: data.author,
         category: data.category,
@@ -44,6 +45,7 @@ export function createBookRepository(firestore: Firestore): BookService {
         ownerName: owner?.name ?? 'Leitor da Comunidade',
         ownerAvatar: owner?.avatar ?? null,
         ownerReputation: owner?.reputation ?? 5,
+        ownerRatingCount: owner?.ratingCount ?? 0,
         distanceKm: distanceBetweenLocationsKm(viewerLocation, data.location),
         status: data.status as BookStatus,
         createdAt: data.createdAt,
@@ -79,10 +81,14 @@ export function createBookRepository(firestore: Firestore): BookService {
 
   return {
     async list(uid) {
-      const snapshot = await books.orderBy('createdAt', 'desc').limit(MAX_LISTED_BOOKS).get();
+      const [snapshot, owned] = await Promise.all([
+        books.orderBy('createdAt', 'desc').limit(MAX_LISTED_BOOKS).get(),
+        books.where('ownerId', '==', uid).get(),
+      ]);
 
       // Livros pausados de outras pessoas não aparecem no acervo comunitário.
-      const visible = snapshot.docs.filter(
+      const all = [...new Map([...snapshot.docs, ...owned.docs].map(doc => [doc.id, doc])).values()];
+      const visible = all.filter(
         (doc) => doc.get('ownerId') === uid || doc.get('status') !== 'pausado',
       );
 
@@ -102,6 +108,7 @@ export function createBookRepository(firestore: Firestore): BookService {
         const now = new Date().toISOString();
         transaction.set(bookRef, {
           ...withoutUndefined(input),
+          exchangePreference: input.exchangePreference ?? 'ambos',
           ownerId: uid,
           status: 'disponivel',
           createdAt: now,
@@ -118,7 +125,10 @@ export function createBookRepository(firestore: Firestore): BookService {
 
     async update(uid, bookId, patch) {
       await firestore.runTransaction(async (transaction) => {
-        const { ref } = await getOwnedBook(transaction, uid, bookId);
+        const { ref, snapshot } = await getOwnedBook(transaction, uid, bookId);
+        if (snapshot.get('reservedBySwapId') || snapshot.get('status') === 'em_negociacao') {
+          throw new AppError(409, 'BOOK_IN_NEGOTIATION', 'Cancele a negociação antes de editar o exemplar.');
+        }
         transaction.update(ref, {
           ...withoutUndefined(patch),
           updatedAt: new Date().toISOString(),

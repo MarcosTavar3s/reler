@@ -34,6 +34,7 @@ export default function BookFormModal() {
     title: '',
     author: '',
     category: 'Computação & TI',
+    exchangePreference: 'ambos',
     condition: 'seminovo',
     conditionNotes: '',
     isbn: '',
@@ -59,6 +60,7 @@ export default function BookFormModal() {
         title: bookToEdit.title || '',
         author: bookToEdit.author || '',
         category: bookToEdit.category || 'Computação & TI',
+        exchangePreference: bookToEdit.exchangePreference || 'ambos',
         condition: bookToEdit.condition || 'seminovo',
         conditionNotes: bookToEdit.conditionNotes || '',
         isbn: bookToEdit.isbn || '',
@@ -378,6 +380,11 @@ export default function BookFormModal() {
               </div>
             </div>
 
+            <label className="block text-sm font-bold text-slate-700">Disponibilizar para
+              <select value={formData.exchangePreference || "ambos"} onChange={e => setFormData({ ...formData, exchangePreference: e.target.value })} className="block w-full mt-2 border border-slate-200 rounded-xl p-3">
+                <option value="ambos">Troca ou doação</option><option value="troca">Somente troca</option><option value="doacao">Somente doação</option>
+              </select>
+            </label>
             {/* Linha 2: Categoria & Ponto de Encontro */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -578,7 +585,7 @@ export default function BookFormModal() {
             {!isEditMode ? (
               <span className="flex items-center gap-1.5 text-brand-700 font-bold">
                 <Sparkles className="w-4 h-4 text-accent-500" />
-                Você receberá +1 Crédito de Troca e +50 XP no seu perfil!
+                Seu exemplar ficará disponível para propostas de troca.
               </span>
             ) : (
               <span>As alterações ficarão visíveis imediatamente para a comunidade.</span>

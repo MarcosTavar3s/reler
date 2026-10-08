@@ -16,6 +16,7 @@ export type BookStatus = 'disponivel' | 'em_negociacao' | 'trocado' | 'pausado';
 
 /** Campos que o dono pode informar ao cadastrar/editar um exemplar. */
 export interface BookInput {
+  exchangePreference?: 'troca' | 'doacao' | 'ambos';
   title: string;
   author: string;
   category: (typeof BOOK_CATEGORIES)[number];
@@ -37,6 +38,7 @@ export interface BookView extends BookInput {
   ownerName: string;
   ownerAvatar: string | null;
   ownerReputation: number;
+  ownerRatingCount?: number;
   distanceKm: number;
   status: BookStatus;
   createdAt: string;

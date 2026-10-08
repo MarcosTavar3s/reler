@@ -5,6 +5,7 @@ export interface UserSummary {
   name: string;
   avatar: string | null;
   reputation: number;
+  ratingCount: number;
   phone: string;
   preferredLocation?: string;
 }
@@ -42,6 +43,7 @@ export async function loadUserSummaries(
       id: snapshot.id,
       name: data.displayName || emailName || 'Leitor da Comunidade',
       avatar: data.photoURL ?? null,
+      ratingCount: data.ratingCount ?? 0,
       reputation: computeReputation(data.ratingSum, data.ratingCount),
       phone: data.phone ?? '',
       preferredLocation: data.preferredLocation,

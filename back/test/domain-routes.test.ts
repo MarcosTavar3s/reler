@@ -115,15 +115,56 @@ describe('erros de domínio', () => {
     expect(response.json()).toEqual({ error: { code: 'FORBIDDEN', message: 'Sem permissão.' } });
   });
 
-  it('valida a nota ao concluir uma troca', async () => {
-    const complete = vi.fn();
-    const app = createApp({ swaps: { complete } });
+  it('valida a nota na avaliação independente', async () => {
+    const review = vi.fn();
+    const app = createApp({ swaps: { review } });
 
     const response = await app.inject({
-      method: 'POST', url: '/swaps/abc/complete', headers: auth, payload: { rating: 9 },
+      method: 'POST', url: '/swaps/abc/reviews', headers: auth, payload: { rating: 9 },
     });
 
     expect(response.statusCode).toBe(400);
-    expect(complete).not.toHaveBeenCalled();
+    expect(review).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('contratos de troca e doação', () => {
+  it('retira o endpoint de conclusão unilateral', async () => {
+    const app = createApp({ swaps: {} });
+    const response = await app.inject({ method: 'POST', url: '/swaps/abc/complete', headers: auth, payload: {} });
+    expect(response.statusCode).toBe(410);
+    expect(response.json().error.code).toBe('BILATERAL_CONFIRMATION_REQUIRED');
+  });
+  it('aceita doação sem contrapartida, mas exige contrapartida na troca', async () => {
+    const propose = vi.fn(async (_uid, input) => ({ id: 's1', ...input }));
+    const app = createApp({ swaps: { propose } });
+    const donation = await app.inject({ method: 'POST', url: '/swaps', headers: auth, payload: {
+      kind: 'doacao', requestedBookId: 'b1', credits: 999, proposerId: 'c',
+    } });
+    expect(donation.statusCode).toBe(201);
+    expect(propose.mock.calls[0][0]).toBe(verifiedUser.uid);
+    expect(propose.mock.calls[0][1]).not.toHaveProperty('credits');
+    expect((await app.inject({ method: 'POST', url: '/swaps', headers: auth, payload: { requestedBookId: 'b1' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/swaps', headers: auth, payload: { kind: 'doacao', requestedBookId: 'b1', offeredBookId: 'b2' } })).statusCode).toBe(400);
+  });
+  it('valida códigos, tamanho de mensagem, fuso e versões', async () => {
+    const confirm = vi.fn(); const sendMessage = vi.fn(); const meeting = vi.fn();
+    const app = createApp({ swaps: { confirm, sendMessage, meeting } });
+    for (const [path, payload] of [
+      ['confirm-receipt', { code: 's1' }], ['messages', { text: ' ' }], ['messages', { text: 'x'.repeat(1001) }],
+      ['meeting', { scheduledAt: 'amanhã', timeZone: 'America/Sao_Paulo', meetingPoint: 'Biblioteca', version: 1 }],
+    ] as const) expect((await app.inject({ method: 'POST', url: '/swaps/abc/' + path, headers: auth, payload })).statusCode).toBe(400);
+    expect(confirm).not.toHaveBeenCalled(); expect(sendMessage).not.toHaveBeenCalled(); expect(meeting).not.toHaveBeenCalled();
+  });
+  it('não confia em papel de moderador enviado no corpo', async () => {
+    const resolve = vi.fn();
+    const app = createApp({ swaps: { resolve } });
+    const payload = { action: 'cancel', reason: 'Motivo documentado', moderator: true };
+    expect((await app.inject({ method: 'POST', url: '/swaps/abc/incidents/resolve', headers: auth, payload })).statusCode).toBe(403);
+    expect(resolve).not.toHaveBeenCalled();
+    const moderatorApp = createApp({ user: { ...verifiedUser, moderator: true }, swaps: { resolve } });
+    expect((await moderatorApp.inject({ method: 'POST', url: '/swaps/abc/incidents/resolve', headers: auth, payload })).statusCode).toBe(200);
+    expect(resolve).toHaveBeenCalledWith(verifiedUser.uid, 'abc', 'cancel', 'Motivo documentado');
   });
 });

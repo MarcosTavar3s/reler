@@ -304,7 +304,7 @@ export default function MyCollection() {
             Nenhum livro nesta categoria da estante
           </h3>
           <p className="text-sm text-slate-500 mb-6 leading-relaxed">
-            Cadastre seus livros pessoais para disponibilizá-los para troca e começar a acumular créditos de leitura.
+            Cadastre seus livros pessoais para disponibilizá-los para troca e encontrar novas leituras.
           </p>
           <button
             onClick={handleOpenAdd}

@@ -60,13 +60,23 @@ export function createBackendApi(getToken) {
       (await call('PATCH', `/books/${bookId}/status`, { status })).book,
     deleteBook: (bookId) => call('DELETE', `/books/${bookId}`),
 
+
+    getSwap: async (id) => (await call('GET', '/swaps/' + id)).swap,
+    rejectSwap: async (id) => (await call('POST', '/swaps/' + id + '/reject', {})).swap,
+    proposeMeeting: async (id, data) => (await call('POST', '/swaps/' + id + '/meeting', data)).swap,
+    acceptMeeting: async (id, version) => (await call('POST', '/swaps/' + id + '/meeting/accept', { version })).swap,
+    createDeliveryToken: (id) => call('POST', '/swaps/' + id + '/confirmation-token', {}),
+    confirmReceipt: async (id, code) => (await call('POST', '/swaps/' + id + '/confirm-receipt', { code })).swap,
+    reviewSwap: async (id, rating, feedback) => (await call('POST', '/swaps/' + id + '/reviews', { rating, feedback })).swap,
+    reportIncident: async (id, reason) => (await call('POST', '/swaps/' + id + '/incidents', { reason })).swap,
+    listMessages: (id, cursor) => call('GET', '/swaps/' + id + '/messages' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),
+    markSwapRead: (id, timestamp) => call('POST', '/swaps/' + id + '/read', { timestamp }),
+    listSwapPage: (cursor) => call('GET', '/swaps' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),
     listSwaps: async () => (await call('GET', '/swaps')).swaps,
     proposeSwap: async (data) => (await call('POST', '/swaps', data)).swap,
     acceptSwap: async (swapId) => (await call('POST', `/swaps/${swapId}/accept`, {})).swap,
     cancelSwap: async (swapId) => (await call('POST', `/swaps/${swapId}/cancel`, {})).swap,
-    completeSwap: async (swapId, rating, feedback) =>
-      (await call('POST', `/swaps/${swapId}/complete`, { rating, feedback })).swap,
-    sendSwapMessage: async (swapId, text) =>
-      (await call('POST', `/swaps/${swapId}/messages`, { text })).message,
+    sendSwapMessage: async (swapId, text, messageId) =>
+      (await call('POST', `/swaps/${swapId}/messages`, { text, messageId })).message,
   };
 }

@@ -1,3 +1,4 @@
+import CreditExplanation from './CreditExplanation';
 import React from 'react';
 import {
   BookOpen,
@@ -26,8 +27,8 @@ const steps = [
   },
   {
     icon: MessageSquare,
-    title: 'Proponha a troca',
-    description: 'Escolha um livro da sua estante e envie uma proposta. A outra pessoa decide se quer aceitar.',
+    title: 'Troque ou receba doação',
+    description: 'Ofereça um livro seu sem usar créditos, ou solicite uma doação com um crédito disponível. O dono precisa aceitar o pedido.',
   },
   {
     icon: MapPin,
@@ -95,19 +96,10 @@ export default function HowItWorksModal() {
             </ol>
           </section>
 
-          <section className="rounded-2xl border border-brand-100 bg-brand-50/60 p-4 sm:p-5">
-            <div className="flex items-center gap-2 text-sm font-bold text-brand-950">
-              <Zap className="h-4 w-4 text-brand-600" aria-hidden="true" />
-              Créditos de troca
-            </div>
-            <p className="mt-1.5 text-xs leading-5 text-brand-900/80">
-              Créditos permitem iniciar propostas e mantêm a circulação de livros equilibrada entre os leitores.
-            </p>
-            <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
-              <div className="rounded-xl border border-brand-100 bg-white px-3 py-2.5 text-slate-700"><strong className="block text-brand-800">+1 crédito</strong> ao cadastrar um livro</div>
-              <div className="rounded-xl border border-brand-100 bg-white px-3 py-2.5 text-slate-700"><strong className="block text-brand-800">−1 crédito</strong> ao enviar uma proposta</div>
-              <div className="rounded-xl border border-brand-100 bg-white px-3 py-2.5 text-slate-700"><strong className="block text-brand-800">+1 crédito</strong> ao concluir uma troca</div>
-            </div>
+          <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+            <h3 className="text-base font-bold text-slate-900 mb-3">Créditos: só para doações</h3>
+            <CreditExplanation />
+            <p className="mt-3 text-xs leading-5 text-slate-600">No pedido de doação, 1 crédito fica reservado até a entrega. Recusa, cancelamento ou expiração liberam a reserva.</p>
           </section>
 
           <section>

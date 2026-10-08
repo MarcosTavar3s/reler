@@ -1,3 +1,5 @@
+import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { db } from '../services/firebase';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import { createBackendApi } from '../services/backendApi';
@@ -31,6 +33,9 @@ export function AppProvider({ children }) {
   // Estado dos Livros (RF02 - Gestão de Acervo) e Trocas/Chat (RF04, RF05, RF06) vindos do Firestore
   const [books, setBooks] = useState([]);
   const [swaps, setSwaps] = useState([]);
+  const [swapCursor, setSwapCursor] = useState(null);
+  const swapPagingInitialized = useRef(false);
+  const [loadingMoreSwaps, setLoadingMoreSwaps] = useState(false);
   const [isDataLoading, setIsDataLoading] = useState(true);
 
   // Navegação Principal ('explore', 'my_collection', 'swaps', 'about')
@@ -62,6 +67,14 @@ export function AppProvider({ children }) {
   }, []);
 
   const closeToast = () => setToast(null);
+  const openConversation = async id => {
+    try {
+      const swap = await api.getSwap(id);
+      setSwaps(prev => prev.some(s => s.id === id) ? prev.map(s => s.id === id ? swap : s) : [...prev, swap]);
+      setActiveSwapForChat(id); setActiveTab('swaps');
+      await api.markSwapRead(id, new Date().toISOString());
+    } catch (error) { showToast(error.message, 'error'); }
+  };
 
   // Evita repetir o aviso de "servidor indisponível" a cada ciclo de sincronização
   const syncErrorShown = useRef(false);
@@ -76,8 +89,41 @@ export function AppProvider({ children }) {
   }, [api]);
 
   const loadSwaps = useCallback(async () => {
-    setSwaps(await api.listSwaps());
+    const page = await api.listSwapPage();
+    setSwaps(prev => [...page.swaps, ...prev.filter(s => !page.swaps.some(next => next.id === s.id))]);
+    if (!swapPagingInitialized.current) { swapPagingInitialized.current = true; setSwapCursor(page.nextCursor); }
   }, [api]);
+
+
+  // O listener avisa mudanças; a API continua hidratando perfis e controlando permissões.
+  useEffect(() => {
+    if (!firebaseUser?.emailVerified) return undefined;
+    let timer;
+    const stop = onSnapshot(query(collection(db, 'swaps'),
+      where('participants', 'array-contains', firebaseUser.uid), orderBy('createdAt', 'desc'), limit(100)),
+      () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { loadSwaps().catch(() => {}); }, 150);
+      },
+      () => { /* A sincronização periódica da API mantém o fluxo disponível. */ });
+    return () => { clearTimeout(timer); stop(); };
+  }, [firebaseUser, loadSwaps]);
+
+  const loadMoreSwaps = async () => {
+    if (!swapCursor || loadingMoreSwaps) return;
+    setLoadingMoreSwaps(true);
+    try {
+      const page = await api.listSwapPage(swapCursor);
+      setSwaps(prev => [...new Map([...prev, ...page.swaps].map(s => [s.id, s])).values()]);
+      setSwapCursor(page.nextCursor);
+    } catch (error) { showToast(error.message, 'error'); }
+    finally { setLoadingMoreSwaps(false); }
+  };
+  const refreshSwap = useCallback(async id => {
+    const updated = await api.getSwap(id);
+    setSwaps(prev => prev.map(s => s.id === id ? updated : s));
+    if (updated.status === 'concluida') await Promise.all([loadBooks(), refreshProfile?.()]);
+  }, [api, loadBooks, refreshProfile]);
 
   // Recarrega livros, trocas e saldo/reputação do usuário a partir do backend
   const refreshData = useCallback(async () => {
@@ -143,7 +189,7 @@ export function AppProvider({ children }) {
     try {
       const newBook = await api.createBook(newBookData);
       await refreshData();
-      showToast(`Livro "${newBook.title}" cadastrado com sucesso! Você ganhou +1 Crédito de Troca ⚡!`, 'success');
+      showToast(`Livro "${newBook.title}" cadastrado com sucesso! Disponível para novas propostas.`, 'success');
       return newBook;
     } catch (error) {
       showToast(error.message, 'error');
@@ -195,16 +241,16 @@ export function AppProvider({ children }) {
   };
 
   // Ações de Proposta de Troca 1:1 e Créditos (RF04, RF05, RF06)
-  const proposeSwap = async ({ requestedBook, offeredBook, meetingPoint, message }) => {
+  const proposeSwap = async ({ requestedBook, offeredBook, kind, meetingPoint, message, requestId }) => {
     try {
       const newSwap = await api.proposeSwap({
         requestedBookId: requestedBook.id,
-        offeredBookId: offeredBook.id,
+        kind: kind || 'troca', offeredBookId: offeredBook?.id,
         meetingPoint,
-        message,
+        message, requestId,
       });
       await refreshData();
-      showToast(`Proposta de troca enviada para ${requestedBook.ownerName}! 1 Crédito de troca utilizado.`, 'success');
+      showToast(`Proposta de troca enviada para ${requestedBook.ownerName}! Combine os próximos passos pelo chat.`, 'success');
       return newSwap;
     } catch (error) {
       showToast(error.message, 'error');
@@ -216,7 +262,8 @@ export function AppProvider({ children }) {
   // (livros e créditos de ambos os lados mudam junto com a troca).
   const runSwapAction = async (action, successMessage, successType) => {
     try {
-      await action();
+      const updatedSwap = await action();
+      setSwaps(prev => prev.map(s => s.id === updatedSwap.id ? updatedSwap : s));
       await refreshData();
       showToast(successMessage, successType);
       return true;
@@ -238,26 +285,27 @@ export function AppProvider({ children }) {
   const cancelSwap = (swapId) =>
     runSwapAction(() => api.cancelSwap(swapId), 'Troca cancelada.', 'info');
 
-  const completeSwap = (swapId, rating, feedback) =>
-    runSwapAction(
-      () => api.completeSwap(swapId, rating, feedback),
-      'Troca concluída com sucesso! Avaliação registrada! 🎉',
-      'success'
-    );
 
-  const sendMessageInSwap = async (swapId, text) => {
+  const rejectSwap = (swapId) =>
+    runSwapAction(() => api.rejectSwap(swapId), 'Proposta recusada.', 'info');
+  const proposeMeeting = (swapId, data) =>
+    runSwapAction(() => api.proposeMeeting(swapId, data), 'Encontro proposto. Aguarde a confirmação.', 'success');
+  const acceptMeeting = (swapId, version) =>
+    runSwapAction(() => api.acceptMeeting(swapId, version), 'Encontro confirmado.', 'success');
+  const confirmReceipt = (swapId, code) =>
+    runSwapAction(() => api.confirmReceipt(swapId, code), 'Recebimento registrado.', 'success');
+  const reviewSwap = (swapId, rating, feedback) =>
+    runSwapAction(() => api.reviewSwap(swapId, rating, feedback), 'Avaliação registrada.', 'success');
+  const reportIncident = (swapId, reason) =>
+    runSwapAction(() => api.reportIncident(swapId, reason), 'Problema registrado. A conclusão foi suspensa.', 'info');
+
+
+  const sendMessageInSwap = async (swapId, text, messageId) => {
     if (!text || !text.trim()) return false;
 
     try {
-      const message = await api.sendSwapMessage(swapId, text.trim());
-      setSwaps((prev) =>
-        prev.map((s) =>
-          s.id === swapId && !(s.messages || []).some((m) => m.id === message.id)
-            ? { ...s, messages: [...(s.messages || []), message] }
-            : s
-        )
-      );
-      return true;
+      const message = await api.sendSwapMessage(swapId, text.trim(), messageId);
+      return message;
     } catch (error) {
       showToast(error.message, 'error');
       return false;
@@ -292,7 +340,7 @@ export function AppProvider({ children }) {
         myAvailableBooks,
         myNegotiatingBooks,
         myCompletedBooks,
-        swaps,
+        swaps, swapCursor, loadMoreSwaps, loadingMoreSwaps, refreshSwap,
         isDataLoading,
         refreshData,
         activeTab,
@@ -322,7 +370,7 @@ export function AppProvider({ children }) {
         proposeSwap,
         acceptSwap,
         cancelSwap,
-        completeSwap,
+        api, openConversation, rejectSwap, proposeMeeting, acceptMeeting, confirmReceipt, reviewSwap, reportIncident,
         sendMessageInSwap,
         // Modais
         selectedBookForDetail,

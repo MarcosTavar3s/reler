@@ -195,7 +195,7 @@ export default function BookDetailModal() {
             {book.status === 'disponivel' ? (
               <span className="text-brand-700 font-bold flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-brand-500"></span>
-                Disponível para troca 1:1 imediata
+                Disponível para solicitação
               </span>
             ) : (
               <span className="text-accent-700 font-bold">
@@ -231,7 +231,7 @@ export default function BookDetailModal() {
                 }`}
               >
                 <ArrowRightLeft className="w-4 h-4" />
-                <span>Propor Troca 1:1</span>
+                <span>Trocar ou receber doação</span>
               </button>
             )}
           </div>

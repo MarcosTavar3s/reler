@@ -67,7 +67,10 @@ export function AuthProvider({ children }) {
     email: currentFbUser.email,
     avatar: profileData?.photoURL || null,
     credits: profileData?.credits ?? 0,
+    heldCredits: profileData?.heldCredits ?? 0,
+    completedDonations: profileData?.completedDonations ?? 0,
     reputation: profileData?.reputation ?? 5.0,
+    ratingCount: profileData?.ratingCount ?? 0,
     completedSwaps: profileData?.completedSwaps ?? 0,
     preferredLocation:
       profileData?.preferredLocation || 'UFRN - Biblioteca Central Zila Mamede (BCZM)',

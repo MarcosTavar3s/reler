@@ -24,6 +24,7 @@ const coverUrlSchema = z
   );
 
 const bookSchema = z.object({
+  exchangePreference: z.enum(['troca', 'doacao', 'ambos']).default('ambos'),
   title: z.string().trim().min(1, 'Informe o título do livro.').max(200),
   author: z.string().trim().min(1, 'Informe o autor do livro.').max(200),
   category: z.enum(BOOK_CATEGORIES),

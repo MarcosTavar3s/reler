@@ -445,17 +445,17 @@ export default function ProfileSettingsModal() {
                 <div className="p-3 bg-accent-50 border border-accent-200/80 rounded-2xl text-center">
                   <div className="flex items-center justify-center gap-1 text-accent-800 font-black text-lg">
                     <Zap className="w-4 h-4 fill-accent-500 text-accent-500" />
-                    <span>{user?.credits ?? 1}</span>
+                    <span>{Math.max(0, (user?.credits ?? 0) - (user?.heldCredits || 0))}</span>
                   </div>
-                  <span className="text-[10px] font-bold text-accent-900 uppercase">Créditos Ativos</span>
+                  <span className="text-[10px] font-bold text-accent-900 uppercase">Créditos disponíveis</span><p className="text-[10px] text-slate-500 mt-1">{user?.heldCredits || 0} reservados para doações</p>
                 </div>
 
                 <div className="p-3 bg-brand-50 border border-brand-200/80 rounded-2xl text-center">
                   <div className="flex items-center justify-center gap-1 text-brand-800 font-black text-lg">
                     <Star className="w-4 h-4 fill-accent-400 text-accent-400" />
-                    <span>{user?.reputation ?? '5.0'}</span>
+                    <span>{user?.ratingCount ? user.reputation : '—'}</span>
                   </div>
-                  <span className="text-[10px] font-bold text-brand-900 uppercase">Reputação</span>
+                  <span className="text-[10px] font-bold text-brand-900 uppercase">Reputação ({user?.ratingCount || 0} avaliações)</span>
                 </div>
               </div>
 

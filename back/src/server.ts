@@ -12,6 +12,7 @@ const app = buildApp(
       const decodedToken = await firebaseAuth.verifyIdToken(idToken, true);
 
       return {
+        moderator: decodedToken.moderator === true || decodedToken.admin === true,
         uid: decodedToken.uid,
         email: decodedToken.email ?? null,
         emailVerified: decodedToken.email_verified === true,
@@ -26,7 +27,7 @@ const app = buildApp(
   config.FIREBASE_STORAGE_BUCKET ?? `${config.FIREBASE_PROJECT_ID}.appspot.com`,
   {
     books: createBookRepository(firestore),
-    swaps: createSwapRepository(firestore),
+    swaps: createSwapRepository(firestore, { proposalTtlHours: config.SWAP_PROPOSAL_TTL_HOURS, tokenTtlSeconds: config.SWAP_CONFIRMATION_TTL_SECONDS }),
   },
 );
 

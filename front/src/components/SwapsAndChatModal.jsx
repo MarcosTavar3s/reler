@@ -1,403 +1,243 @@
-import React, { useState } from 'react';
-import { 
-  ArrowRightLeft, 
-  MessageSquare, 
-  MapPin, 
-  Calendar, 
-  CheckCircle2, 
-  Clock, 
-  Send, 
-  QrCode, 
-  Star, 
-  ShieldCheck, 
-  Sparkles,
-  X,
-  AlertCircle
-} from 'lucide-react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../services/firebase';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRightLeft, Star, CheckCircle2, MapPin, Calendar, Gift, ChevronLeft, ChevronRight, MessageCircle, BookOpen } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import SwapChat from './SwapChat';
+import SwapDelivery from './SwapDelivery';
+import SwapInbox from './SwapInbox';
 import relerSimbolo from '../assets/REler-simbolo.svg';
 
-const DEFAULT_COVER = 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&auto=format&fit=crop&q=80';
+const labels = {
+  pendente: 'Proposta pendente', aceita: 'Combinando encontro', agendada: 'Encontro confirmado',
+  aguardando_confirmacao: 'Aguardando confirmação', concluida: 'Concluída',
+  recusada: 'Recusada', cancelada: 'Cancelada', expirada: 'Expirada', em_disputa: 'Problema em análise',
+};
+const active = ['pendente', 'aceita', 'agendada', 'aguardando_confirmacao', 'em_disputa'];
+const button = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 transition-colors rounded-xl px-4 py-2 text-sm font-bold bg-brand-600 text-white disabled:opacity-40 hover:bg-brand-700';
+const secondary = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 transition-colors rounded-xl px-4 py-2 text-sm font-bold border border-slate-200 text-slate-700 disabled:opacity-40 hover:bg-slate-50';
+const date = (value, tz) => value ? new Date(value).toLocaleString('pt-BR', {
+  timeZone: tz || 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short',
+}) : '';
+function nextStep(swap, userId) {
+  if (swap.legacy) return ['Histórico preservado', 'Este pedido precisa ser reconciliado pelo administrador.'];
+  if (swap.status === 'pendente') return swap.type === 'recebida'
+    ? ['Uma proposta para você', 'Confira os livros e aceite se estiver de acordo. Você também pode conversar antes de decidir.']
+    : ['Aguardando o aceite', swap.otherUser.name + ' precisa aceitar seu pedido. Aproveite para se apresentar na conversa.'];
+  if (swap.status === 'aceita') return !swap.meeting
+    ? ['Hora de combinar o encontro', 'Escolham um local público, dia e horário. Os dois precisam concordar.']
+    : swap.meeting.proposedBy === userId ? ['Aguardando concordância', 'Sua sugestão de encontro foi enviada. O outro leitor precisa confirmar.']
+    : ['Confira o encontro proposto', 'Veja o local e o horário abaixo. Confirme ou proponha outra opção.'];
+  if (['agendada', 'aguardando_confirmacao'].includes(swap.status)) return swap.confirmedBy.includes(userId)
+    ? ['Sua parte está confirmada', 'Aguardando a confirmação de ' + swap.otherUser.name + ' para concluir.']
+    : ['Tudo pronto para a entrega', 'No encontro, confiram o livro e usem o código um do outro para confirmar.'];
+  if (swap.status === 'concluida') return ['Um livro, um novo capítulo', 'Entrega concluída. Agora você pode avaliar o outro leitor e consultar seu acervo.'];
+  if (swap.status === 'em_disputa') return ['Pedido em análise', 'A conclusão está suspensa. A conversa continua disponível para vocês.'];
+  return ['Pedido encerrado', 'Consulte os detalhes e a conversa no histórico. Você pode explorar outros livros.'];
+}
+function SwapDetail({ swap }) {
+  const { user, acceptSwap, rejectSwap, cancelSwap, proposeMeeting, acceptMeeting,
+    reviewSwap, reportIncident, setActiveTab, refreshSwap } = useApp();
+  useEffect(() => {
+    let timer;
+    const stop = onSnapshot(doc(db, 'swaps', swap.id), () => {
+      clearTimeout(timer); timer = setTimeout(() => { refreshSwap(swap.id).catch(() => {}); }, 150);
+    }, () => {});
+    return () => { stop(); clearTimeout(timer); };
+  }, [swap.id, refreshSwap]);
+  const [busy, setBusy] = useState(false);
+  const [meetingOpen, setMeetingOpen] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState('');
+  const [meetingPoint, setMeetingPoint] = useState(swap.meetingPoint || '');
+  const [rating, setRating] = useState(0);
+  const [feedback, setFeedback] = useState('');
+  const [incidentOpen, setIncidentOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [formError, setFormError] = useState('');
+  const run = async action => {
+    if (busy) return false;
+    setBusy(true);
+    try { return await action(); } finally { setBusy(false); }
+  };
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
+  const delivered = swap.type === 'enviada' ? swap.offeredBook : swap.requestedBook;
+  const received = swap.type === 'enviada' ? swap.requestedBook : swap.offeredBook;
+  const displayBooks = swap.kind === 'doacao' ? [[swap.type === 'enviada' ? 'Você recebe como doação' : 'Você doa', swap.requestedBook]] : [['Você entrega', delivered], ['Você recebe', received]];
+  const mutable = !swap.legacy;
+  const canCancel = mutable && ['pendente', 'aceita', 'agendada'].includes(swap.status);
+  const canSchedule = mutable && ['aceita', 'agendada'].includes(swap.status);
+  const canReport = mutable && ['aceita', 'agendada', 'aguardando_confirmacao'].includes(swap.status);
+  const [nextTitle, nextDescription] = nextStep(swap, user.id);
+  return (
+    <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <img src={swap.otherUser.avatar || relerSimbolo} alt="" className="w-11 h-11 rounded-full object-cover border border-slate-200" />
+        <div className="flex-1 min-w-0">
+          <h2 className="font-bold text-slate-900 truncate">{swap.otherUser.name}</h2>
+          <p className="text-xs text-slate-500">{swap.kind === 'doacao' ? 'Doação · ' : 'Troca · '}{labels[swap.status]}</p>
+        </div>
+        <span className="text-xs text-amber-800 bg-amber-50 rounded-lg px-2 py-1 flex gap-1 items-center"><Star className="w-4 h-4" />{swap.otherUser.ratingCount ? swap.otherUser.reputation + ' (' + swap.otherUser.ratingCount + ')' : 'Sem avaliações'}</span>
+      </div>
+      <div className={swap.kind === 'doacao' ? 'grid gap-3' : 'grid sm:grid-cols-2 gap-3'}>
+        {displayBooks.map(([label, book]) => (
+          <div key={label} className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+            <p className="text-xs text-slate-500 mb-2">{label}</p>
+            <div className="flex gap-2">
+              {book.coverUrl && <img src={book.coverUrl} alt="" className="w-9 h-14 object-cover rounded" />}
+              <div className="min-w-0"><h3 className="text-sm font-bold break-words">{book.title}</h3><p className="text-xs text-slate-500">{book.author}</p></div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <ol className="grid grid-cols-5 gap-1 sm:gap-2" aria-label="Etapas da troca">
+        {['Proposta', 'Aceite', 'Encontro', 'Entrega', 'Concluída'].map((step, i) => {
+          const reached = { pendente: 0, aceita: 1, agendada: 2, aguardando_confirmacao: 3, concluida: 4 }[swap.status] ?? -1;
+          return <li key={step} aria-current={i === reached ? "step" : undefined} className="text-center min-w-0">
+            <div className={'h-1.5 rounded-full mb-2 ' + (i <= reached ? 'bg-brand-500' : 'bg-slate-200')} />
+            <span className={'text-[10px] sm:text-xs ' + (i === reached ? 'font-bold text-brand-800' : 'text-slate-500')}>{step}</span>
+          </li>;
+        })}
+      </ol>
+      <div className="rounded-xl bg-brand-50 border border-brand-100 p-4">
+        <p className="text-xs font-bold uppercase tracking-wider text-brand-700 mb-1">Próximo passo</p>
+        <h3 className="text-base font-bold text-brand-950">{nextTitle}</h3>
+        <p className="text-sm leading-6 text-brand-900 mt-1">{nextDescription}</p>
+        <p className="text-xs font-semibold text-brand-800 mt-3">{swap.kind === 'troca' ? 'Troca entre livros · seu saldo não muda' : !active.includes(swap.status) && swap.status !== 'concluida' ? 'Pedido encerrado · nenhum crédito movimentado' : swap.type === 'enviada' ? (swap.status === 'concluida' ? '1 crédito utilizado nesta doação' : '1 crédito reservado · utilizado apenas na conclusão') : (swap.status === 'concluida' ? '+1 crédito pela doação concluída' : '+1 crédito quando os dois confirmarem a entrega')}</p>
+      </div>
+      {swap.legacy && <p role="status" className="text-sm p-3 rounded-xl bg-amber-50 text-amber-800">
+        Registro do fluxo anterior. A entrega precisa ser reconciliada pelo administrador antes de continuar; o histórico foi preservado.
+      </p>}
+      <div className="flex flex-wrap gap-2">
+        {mutable && swap.status === 'pendente' && swap.type === 'recebida' && <>
+          <button disabled={busy} className={button} onClick={() => run(() => acceptSwap(swap.id))}>Aceitar proposta</button>
+          <button disabled={busy} className={secondary} onClick={() => run(() => rejectSwap(swap.id))}>Recusar</button>
+        </>}
+        {canCancel && <button disabled={busy} className={secondary} onClick={() => {
+          if (window.confirm('Cancelar este pedido? Os livros e os créditos reservados serão liberados.')) run(() => cancelSwap(swap.id));
+        }}>{swap.kind === 'doacao' ? 'Cancelar pedido' : 'Cancelar troca'}</button>}
+        {canSchedule && <button disabled={busy} className={!swap.meeting ? button : secondary} aria-expanded={meetingOpen} onClick={() => setMeetingOpen(!meetingOpen)}>
+          {swap.meeting ? 'Propor outro encontro' : 'Combinar encontro'}
+        </button>}
+        {canReport && <button disabled={busy} className={secondary} onClick={() => setIncidentOpen(!incidentOpen)}>Relatar problema</button>}
+      </div>
+      {swap.meeting ? <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+        <h3 className="text-sm font-bold text-slate-900">Seu encontro</h3><p className="text-sm flex items-center gap-2"><Calendar className="w-4 h-4" />{date(swap.meeting.scheduledAt, swap.meeting.timeZone)} ({swap.meeting.timeZone})</p>
+        <p className="text-sm flex items-center gap-2"><MapPin className="w-4 h-4" />{swap.meeting.meetingPoint}</p>
+        <p className="text-xs text-blue-800">{swap.meeting.confirmedBy.length === 2 ? 'Encontro confirmado por ambos.' : 'Proposta de encontro aguardando concordância.'}</p>
+        {mutable && swap.status === 'aceita' && swap.meeting.proposedBy !== user.id &&
+          <button disabled={busy} className={button} onClick={() => run(() => acceptMeeting(swap.id, swap.meeting.version))}>Confirmar este encontro</button>}
+      </div> : active.includes(swap.status) && <p className="text-sm text-slate-500 flex items-start gap-2"><MapPin className="w-4 h-4 shrink-0 mt-0.5" />Local sugerido: {swap.meetingPoint || 'Ainda não definido'}. Dia e horário a combinar.</p>}
+      {meetingOpen && canSchedule && <form className="space-y-3 p-4 border border-slate-200 rounded-xl" onSubmit={e => {
+        e.preventDefault();
+        const instant = new Date(scheduledAt);
+        if (!Number.isFinite(instant.getTime()) || instant.getTime() <= Date.now()) { setFormError('Escolha uma data futura.'); return; }
+        setFormError('');
+        run(async () => {
+          const ok = await proposeMeeting(swap.id, { scheduledAt: instant.toISOString(), timeZone, meetingPoint, version: swap.version });
+          if (ok) setMeetingOpen(false);
+          return ok;
+        });
+      }}>
+        <label className="block text-sm font-semibold">Dia e horário ({timeZone})
+          <input required type="datetime-local" value={scheduledAt} onChange={e => setScheduledAt(e.target.value)} className="block mt-1 border border-slate-200 rounded-xl p-2 w-full" />
+        </label>
+        <label className="block text-sm font-semibold">Ponto público de encontro
+          <input required minLength={3} maxLength={200} value={meetingPoint} onChange={e => setMeetingPoint(e.target.value)} className="block mt-1 border border-slate-200 rounded-xl p-2 w-full" />
+        </label>
+        {formError && <p role="alert" className="text-sm text-rose-700">{formError}</p>}
+        <button disabled={busy} className={button}>Propor encontro</button>
+      </form>}
+      {incidentOpen && canReport && <form className="p-4 space-y-3 rounded-xl border border-rose-200 bg-rose-50" onSubmit={e => {
+        e.preventDefault(); run(async () => { const ok = await reportIncident(swap.id, reason); if (ok) setIncidentOpen(false); return ok; });
+      }}>
+        <label className="block text-sm font-semibold">Descreva o problema
+          <textarea required minLength={5} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} rows={3} className="block mt-2 w-full p-3 border rounded-xl bg-white" />
+        </label>
+        <p className="text-xs text-slate-600">O registro suspende a conclusão e mantém os livros reservados até análise de um administrador.</p>
+        <button disabled={busy} className={button}>Registrar problema</button>
+      </form>}
+      {swap.incident && <div className="p-4 rounded-xl bg-amber-50 text-amber-900 text-sm">
+        <strong>Conclusão suspensa para análise.</strong><p className="mt-1 whitespace-pre-wrap">{swap.incident.reason}</p>
+        <p className="mt-2 text-xs">Vocês podem continuar conversando; livros permanecem reservados.</p>
+      </div>}
+      {mutable && ['agendada', 'aguardando_confirmacao'].includes(swap.status) && <SwapDelivery swap={swap} busy={busy} run={run} />}
+      {swap.status === 'concluida' && <div className="rounded-xl bg-brand-50 border border-brand-100 p-4 space-y-3">
+        <h3 className="font-bold text-brand-900 flex gap-2 items-center"><CheckCircle2 className="w-5 h-5" />{swap.kind === 'doacao' ? 'Doação concluída' : 'Troca concluída'}</h3>
+        <p className="text-sm text-brand-900">{swap.legacy ? 'Registro preservado do fluxo anterior.' : swap.kind === 'doacao' && swap.type === 'recebida' ? 'Você doou o exemplar e ganhou 1 crédito. O livro está no acervo de quem recebeu.' : swap.kind === 'doacao' ? 'Você recebeu o exemplar e utilizou 1 crédito. O livro está pausado no seu acervo.' : 'O exemplar recebido está no seu acervo, pausado até você decidir disponibilizá-lo.'}</p>
+        {swap.completedAt && <p className="text-xs text-slate-500">{date(swap.completedAt)}</p>}
+        <button className={secondary} onClick={() => setActiveTab('my_collection')}>Ver meu acervo</button>
+        {mutable && (swap.myReview ? <p className="text-sm text-brand-900">Sua avaliação: {swap.myReview.rating}/5. {swap.myReview.feedback}</p> :
+          <form onSubmit={e => { e.preventDefault(); if (rating) run(() => reviewSwap(swap.id, rating, feedback)); }} className="space-y-3 border-t border-brand-200 pt-3">
+            <p className="text-sm font-bold">Avaliar {swap.otherUser.name} (opcional)</p>
+            <div className="flex gap-1" role="group" aria-label="Nota de um a cinco">
+              {[1, 2, 3, 4, 5].map(n => <button key={n} type="button" aria-label={n + (n === 1 ? ' estrela' : ' estrelas')}
+                aria-pressed={rating === n} onClick={() => setRating(n)} className="p-1">
+                <Star className={'w-7 h-7 ' + (rating >= n ? 'text-amber-500 fill-amber-400' : 'text-slate-300')} />
+              </button>)}
+            </div>
+            <textarea aria-label="Comentário opcional" maxLength={500} value={feedback} onChange={e => setFeedback(e.target.value)}
+              placeholder="Como foi a experiência com este leitor? (opcional)" className="w-full rounded-xl border p-3 text-sm bg-white" rows={2} />
+            <button disabled={busy || !rating} className={button}>Enviar avaliação</button>
+          </form>)}
+      </div>}
+      {busy && <p role="status" className="text-sm text-slate-500">Salvando…</p>}
+    </section>
+  );
+}
 
 export default function SwapsAndChat() {
-  const { 
-    swaps, 
-    user, 
-    acceptSwap, 
-    cancelSwap, 
-    completeSwap, 
-    sendMessageInSwap 
-  } = useApp();
-
-  const [selectedSwapId, setSelectedSwapId] = useState(swaps.length > 0 ? swaps[0].id : null);
-  const [chatInput, setChatInput] = useState('');
-  const [showQrModal, setShowQrModal] = useState(false);
-  const [rating, setRating] = useState(5);
-  const [feedback, setFeedback] = useState('Troca excelente! Livro em ótimo estado e pontualidade no encontro.');
-
-  const currentSwap = swaps.find((s) => s.id === selectedSwapId) || swaps[0];
-
-  const handleSendMessage = (e) => {
-    e.preventDefault();
-    if (!chatInput.trim() || !currentSwap) return;
-    sendMessageInSwap(currentSwap.id, chatInput);
-    setChatInput('');
-  };
-
-  const handleCompleteSwap = () => {
-    if (currentSwap) {
-      completeSwap(currentSwap.id, rating, feedback);
-      setShowQrModal(false);
+  const { swaps, swapCursor, loadMoreSwaps, loadingMoreSwaps, isDataLoading, activeSwapForChat, setActiveSwapForChat, user, setActiveTab } = useApp();
+  const [selectedId, setSelectedId] = useState(null);
+  const [filter, setFilter] = useState('all');
+  const [drafts, setDrafts] = useState({});
+  const workspace = useRef(null);
+  const selectSwap = id => { setSelectedId(id); requestAnimationFrame(() => { if (window.innerWidth < 1024) workspace.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }); workspace.current?.querySelector('[data-swap-detail]')?.focus({ preventScroll: true }); }); };
+  useEffect(() => {
+    if (activeSwapForChat) {
+      selectSwap(typeof activeSwapForChat === 'string' ? activeSwapForChat : activeSwapForChat.id);
+      setFilter('all');
+      setActiveSwapForChat(null);
     }
-  };
-
+  }, [activeSwapForChat, setActiveSwapForChat]);
+  const visible = swaps.filter(s => filter === 'all' || (filter === 'active' ? active.includes(s.status)
+    : filter === 'history' ? !active.includes(s.status) : s.type === filter));
+  const current = visible.find(s => s.id === selectedId) || visible[0];
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      
-      {/* Cabeçalho */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-slate-200">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Minhas Trocas & Chat de Agendamento
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Combine locais seguros da universidade, converse com outros leitores e conclua permutas presenciais.
-            </p>
-          </div>
+    <div className="space-y-6">
+      <header className="bg-white rounded-3xl p-6 border border-slate-200">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-2"><ArrowRightLeft className="w-6 h-6 shrink-0 text-brand-600" />Trocas, doações e conversas</h1>
+        <p className="text-sm leading-6 text-slate-500 mt-2">Um lugar para acompanhar seus pedidos, combinar encontros e conversar com outros leitores.</p>
+        <div className="flex gap-2 flex-wrap mt-4" role="group" aria-label="Filtrar trocas">
+          {[['all', 'Todas'], ['active', 'Em andamento'], ['recebida', 'Recebidas'], ['enviada', 'Enviadas'], ['history', 'Histórico']].map(([id, label]) =>
+            <button key={id} onClick={() => { setFilter(id); setSelectedId(null); }} aria-pressed={filter === id}
+              className={'text-sm font-semibold px-3 py-2 rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-brand-600 ' + (filter === id ? 'bg-brand-100 border-brand-200 text-brand-800' : 'border-slate-200 text-slate-600')}>{label}</button>)}
         </div>
-      </div>
-
-      {swaps.length > 0 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          
-          {/* Coluna Esquerda: Lista de Trocas (4 colunas) */}
-          <div className="lg:col-span-4 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
-              Negociações Ativas ({swaps.length})
-            </h3>
-
-            <div className="space-y-2.5">
-              {swaps.map((swap) => {
-                const isSelected = currentSwap && currentSwap.id === swap.id;
-                const statusConfigs = {
-                  pendente: { label: 'Pendente', bg: 'bg-accent-50 text-accent-700 border-accent-200' },
-                  aceita: { label: 'Aceita • Combinando', bg: 'bg-blue-50 text-blue-700 border-blue-200' },
-                  concluida: { label: 'Concluída ✓', bg: 'bg-brand-50 text-brand-700 border-brand-200' },
-                  recusada: { label: 'Cancelada', bg: 'bg-slate-100 text-slate-500 border-slate-200' },
-                };
-                const statusInfo = statusConfigs[swap.status] || statusConfigs.pendente;
-
-                return (
-                  <div
-                    key={swap.id}
-                    onClick={() => setSelectedSwapId(swap.id)}
-                    className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-brand-50/70 border-brand-300 ring-2 ring-brand-100 shadow-sm'
-                        : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${statusInfo.bg}`}>
-                        {statusInfo.label}
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-semibold">
-                        {swap.type === 'recebida' ? 'Recebida' : 'Enviada'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={swap.requestedBook?.coverUrl || DEFAULT_COVER}
-                        alt="Capa"
-                        className="w-10 h-14 object-cover rounded-md shadow-2xs shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <h4 className="text-xs font-bold text-slate-900 truncate">
-                          {swap.requestedBook.title}
-                        </h4>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          ⇄ com {swap.offeredBook.title}
-                        </p>
-                        <div className="text-[10px] text-brand-700 font-semibold mt-1 truncate">
-                          Com: {swap.otherUser.name}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Coluna Direita: Detalhes da Troca e Chat (8 colunas) */}
-          {currentSwap && (
-            <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden flex flex-col h-[700px]">
-              
-              {/* Topo: Detalhes dos Livros e Ponto de Encontro */}
-              <div className="p-5 border-b border-slate-100 bg-slate-50/70">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={currentSwap.otherUser.avatar || relerSimbolo}
-                      alt={currentSwap.otherUser.name}
-                      className="w-9 h-9 rounded-full object-cover ring-2 ring-brand-500/20"
-                    />
-                    <div>
-                      <h3 className="text-sm font-extrabold text-slate-900">
-                        {currentSwap.otherUser.name}
-                      </h3>
-                      <div className="flex items-center text-xs text-accent-500 font-bold">
-                        <Star className="w-3 h-3 fill-accent-400 text-accent-400 mr-1" />
-                        <span>{currentSwap.otherUser.reputation} estrelas</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Ações de Estado */}
-                  <div className="flex items-center gap-2">
-                    {currentSwap.status === 'pendente' && currentSwap.type === 'recebida' && (
-                      <>
-                        <button
-                          onClick={() => cancelSwap(currentSwap.id)}
-                          className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
-                        >
-                          Recusar
-                        </button>
-                        <button
-                          onClick={() => acceptSwap(currentSwap.id)}
-                          className="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl cursor-pointer"
-                        >
-                          Aceitar Troca
-                        </button>
-                      </>
-                    )}
-
-                    {currentSwap.status === 'aceita' && (
-                      <button
-                        onClick={() => setShowQrModal(true)}
-                        className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-md shadow-brand-200 cursor-pointer"
-                      >
-                        <QrCode className="w-4 h-4" />
-                        <span>Concluir Troca Presencial (RF06)</span>
-                      </button>
-                    )}
-
-                    {currentSwap.status === 'concluida' && (
-                      <span className="px-3 py-1.5 bg-brand-100 text-brand-800 text-xs font-extrabold rounded-xl flex items-center gap-1">
-                        <CheckCircle2 className="w-4 h-4 text-brand-600" />
-                        <span>Troca Finalizada com Sucesso!</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Resumo da Permuta 1:1 */}
-                <div className="grid grid-cols-2 gap-3 bg-white p-3 rounded-2xl border border-slate-200 text-xs">
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={currentSwap.requestedBook?.coverUrl || DEFAULT_COVER}
-                      alt="Capa"
-                      className="w-8 h-11 object-cover rounded shadow-2xs shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Livro 1</span>
-                      <strong className="text-slate-800 block truncate">{currentSwap.requestedBook?.title}</strong>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 border-l border-slate-100 pl-3">
-                    <img
-                      src={currentSwap.offeredBook?.coverUrl || DEFAULT_COVER}
-                      alt="Capa"
-                      className="w-8 h-11 object-cover rounded shadow-2xs shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Livro 2 (Contrapartida)</span>
-                      <strong className="text-slate-800 block truncate">{currentSwap.offeredBook?.title}</strong>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Ponto de Encontro */}
-                <div className="mt-3 flex items-center gap-2 text-xs text-slate-600 font-medium">
-                  <MapPin className="w-4 h-4 text-brand-600 shrink-0" />
-                  <span>Ponto de Encontro: <strong className="text-slate-800">{currentSwap.meetingPoint}</strong></span>
-                </div>
-              </div>
-
-              {/* Área de Mensagens do Chat (RF05) */}
-              <div className="flex-1 p-5 overflow-y-auto space-y-3 bg-slate-50/50">
-                <div className="text-center my-2">
-                  <span className="text-[11px] font-medium text-slate-400 bg-white px-3 py-1 rounded-full border border-slate-200 shadow-2xs">
-                    Início da conversa para alinhamento da troca presencial
-                  </span>
-                </div>
-
-                {currentSwap.messages && currentSwap.messages.length > 0 ? (
-                  currentSwap.messages.map((msg) => {
-                    const isMe = msg.senderId === user.id;
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                      >
-                        <div
-                          className={`max-w-[80%] p-3.5 rounded-2xl text-xs sm:text-sm font-medium leading-relaxed ${
-                            isMe
-                              ? 'bg-brand-600 text-white rounded-tr-none shadow-xs'
-                              : 'bg-white text-slate-800 border border-slate-200 rounded-tl-none shadow-2xs'
-                          }`}
-                        >
-                          <div className={`text-[10px] font-bold mb-0.5 ${isMe ? 'text-brand-200' : 'text-slate-400'}`}>
-                            {msg.senderName}
-                          </div>
-                          {msg.text}
-                        </div>
-                        <span className="text-[10px] text-slate-400 mt-1 px-1">
-                          {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="text-center text-slate-400 text-xs py-8">
-                    Nenhuma mensagem enviada ainda. Envie uma mensagem abaixo para combinar o dia e horário!
-                  </div>
-                )}
-              </div>
-
-              {/* Caixa de Digitação de Mensagem */}
-              <form onSubmit={handleSendMessage} className="p-3.5 bg-white border-t border-slate-100 flex gap-2">
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Escreva uma mensagem sobre o ponto de encontro..."
-                  className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-800 focus:bg-white focus:border-brand-500 outline-hidden"
-                />
-                <button
-                  type="submit"
-                  disabled={!chatInput.trim()}
-                  className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:bg-slate-200 text-white rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-                >
-                  <Send className="w-4 h-4" />
-                  <span className="hidden sm:inline text-xs font-bold">Enviar</span>
-                </button>
-              </form>
-
-            </div>
-          )}
-
-        </div>
-      ) : (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-lg mx-auto shadow-xs">
-          <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-4">
-            <ArrowRightLeft className="w-8 h-8" />
-          </div>
-          <h3 className="text-lg font-extrabold text-slate-800 mb-1">
-            Nenhuma troca no momento
-          </h3>
-          <p className="text-sm text-slate-500 mb-6 leading-relaxed">
-            Explore os livros da comunidade e proponha uma troca 1:1 utilizando seus créditos!
-          </p>
-        </div>
-      )}
-
-      {/* Modal de Conclusão Presencial e Avaliação (RF06) */}
-      {showQrModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200 uppercase tracking-wider">
-                RF06 • Confirmação & Reputação
-              </span>
-              <button
-                onClick={() => setShowQrModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <h3 className="text-lg font-extrabold text-slate-900 mb-1">
-              Concluir Troca no Ponto de Encontro
-            </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Mostre este código para o outro leitor ou escaneie no momento da entrega dos livros físicos:
-            </p>
-
-            {/* Simulação de QR Code de Validação Bilateral */}
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col items-center justify-center mb-5">
-              <div className="w-36 h-36 bg-white p-2.5 rounded-xl border border-slate-300 shadow-xs flex items-center justify-center">
-                <QrCode className="w-full h-full text-slate-900" />
-              </div>
-              <span className="text-[10px] text-slate-400 font-mono mt-2 font-bold">
-                CÓDIGO DE TROCA: LL-UFRN-{currentSwap.id.toUpperCase()}
-              </span>
-            </div>
-
-            {/* Avaliação do Leitor */}
-            <div className="space-y-3 mb-6">
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                Como foi a pontualidade e estado do livro recebido?
-              </label>
-              
-              <div className="flex items-center justify-center gap-2">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setRating(star)}
-                    className="p-1 cursor-pointer"
-                  >
-                    <Star
-                      className={`w-7 h-7 ${
-                        star <= rating
-                          ? 'fill-accent-400 text-accent-400'
-                          : 'text-slate-300'
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
-
-              <textarea
-                rows={2}
-                value={feedback}
-                onChange={(e) => setFeedback(e.target.value)}
-                placeholder="Comentário sobre a experiência (opcional)..."
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-hidden"
-              />
-            </div>
-
-            <div className="bg-brand-50 p-3 rounded-xl border border-brand-200 text-xs text-brand-800 font-semibold mb-5 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-brand-600 shrink-0" />
-              <span>Você terá seu <strong>+1 Crédito de Troca renovado</strong> imediatamente ao finalizar!</span>
-            </div>
-
-            <div className="flex items-center justify-end gap-3">
-              <button
-                onClick={() => setShowQrModal(false)}
-                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleCompleteSwap}
-                className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors shadow-md shadow-brand-200 cursor-pointer flex items-center gap-1.5"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Confirmar Conclusão da Troca</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
+      </header>
+      <SwapInbox />
+      {isDataLoading && !swaps.length ? <p role="status" className="text-slate-500">Carregando trocas…</p> :
+      !visible.length ? <div className="p-10 text-center bg-white rounded-2xl border border-slate-200">
+        <BookOpen className="w-10 h-10 text-brand-600 mx-auto mb-4" /><h2 className="text-lg font-bold">Nenhum pedido neste filtro</h2><p className="text-sm text-slate-500 mt-2 mb-5">Encontre sua próxima leitura. Troque um livro seu ou receba uma doação.</p><button className={button} onClick={() => setActiveTab('explore')}>Explorar livros</button>
+      </div> : <div ref={workspace} className="grid lg:grid-cols-12 gap-5 scroll-mt-24">
+        <nav className={(selectedId ? 'hidden lg:block ' : '') + 'lg:col-span-4 space-y-3 self-start'} aria-label="Suas trocas">
+          <p className="text-xs font-bold text-slate-500 mb-3">{swaps.filter(s => active.includes(s.status)).length} em andamento</p>
+          {visible.map(s => <button key={s.id} onClick={() => selectSwap(s.id)}
+            aria-current={current?.id === s.id ? 'true' : undefined}
+            className={'w-full text-left rounded-2xl border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ' + (current?.id === s.id ? 'bg-brand-50 border-brand-400 shadow-sm' : 'bg-white border-slate-200 hover:border-brand-300')}>
+            <span className="text-[11px] uppercase tracking-wide text-slate-500 font-bold flex items-center gap-1.5">{s.kind === 'doacao' ? <Gift className="w-3.5 h-3.5" /> : <ArrowRightLeft className="w-3.5 h-3.5" />}{s.kind === 'doacao' ? 'Doação' : 'Troca'}<ChevronRight className="w-4 h-4 ml-auto" /></span><span className="inline-block mt-2 text-xs rounded-md bg-slate-100 px-2 py-1 text-slate-700 font-semibold">{labels[s.status]}</span>
+            {s.unread && <span className="ml-2 text-xs bg-brand-600 text-white px-2 py-1 rounded-full">Nova mensagem</span>}
+            <strong className="block text-sm mt-2">{s.otherUser.name}</strong>
+            <span className="block text-xs text-slate-500 mt-1">{s.kind === 'doacao' ? 'Doação: ' + s.requestedBook.title : s.requestedBook.title + ' ⇄ ' + s.offeredBook?.title}</span>
+            <span className="block text-xs text-slate-500 mt-3">{nextStep(s, user.id)[0]}</span>
+          </button>)}
+          {swapCursor && <button onClick={loadMoreSwaps} disabled={loadingMoreSwaps} className={secondary}>{loadingMoreSwaps ? 'Carregando…' : 'Carregar mais trocas e doações'}</button>}
+        </nav>
+        {current && <div data-swap-detail tabIndex={-1} className={(selectedId ? '' : 'hidden lg:block ') + 'lg:col-span-8 space-y-4 min-w-0 outline-none'}>
+          <div className="flex items-center justify-between gap-2"><button onClick={() => setSelectedId(null)} className={secondary + ' lg:hidden flex items-center gap-1'}><ChevronLeft className="w-4 h-4" />Voltar aos pedidos</button><a href="#swap-conversation" className="text-sm font-bold text-brand-700 flex items-center gap-2 ml-auto hover:underline"><MessageCircle className="w-4 h-4" />Ir para conversa</a></div>
+          <SwapDetail key={current.id} swap={current} />
+          <div id="swap-conversation" className="scroll-mt-24"><SwapChat key={current.id} swap={current} draft={drafts[current.id] || ''}
+            onDraftChange={text => setDrafts(prev => ({ ...prev, [current.id]: text }))} /></div>
+        </div>}
+      </div>}
     </div>
   );
 }

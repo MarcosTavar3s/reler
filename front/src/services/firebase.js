@@ -1,3 +1,4 @@
+import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
@@ -47,3 +48,12 @@ googleProvider.setCustomParameters({
 });
 
 export default app;
+
+export const db = getFirestore(app);
+const firestoreHost = import.meta.env.VITE_FIRESTORE_EMULATOR_HOST
+  || (import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST ? '127.0.0.1:8080' : null);
+if (firestoreHost && !window.__FIRESTORE_EMULATOR_CONNECTED__) {
+  const [host, port] = firestoreHost.replace(/^https?:\/\//, '').split(':');
+  connectFirestoreEmulator(db, host, Number(port || 8080));
+  window.__FIRESTORE_EMULATOR_CONNECTED__ = true;
+}

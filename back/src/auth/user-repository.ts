@@ -13,6 +13,9 @@ function toProfile(uid: string, data: FirebaseFirestore.DocumentData): UserProfi
     displayName: data.displayName ?? null,
     photoURL: data.photoURL ?? null,
     credits: data.credits,
+    heldCredits: data.heldCredits ?? 0,
+    completedDonations: data.completedDonations ?? 0,
+    ratingCount: data.ratingCount ?? 0,
     reputation: computeReputation(data.ratingSum, data.ratingCount),
     completedSwaps: typeof data.completedSwaps === 'number' ? data.completedSwaps : 0,
     preferredLocation: data.preferredLocation ?? DEFAULT_LOCATION,
@@ -37,6 +40,8 @@ export function createUserRepository(firestore: Firestore) {
           throw new Error(`Saldo de créditos inválido para users/${user.uid}.`);
         }
 
+        const held = existing?.heldCredits ?? 0;
+        if (!Number.isInteger(held) || held < 0 || held > credits) throw new Error('Reserva de créditos inválida.');
         const stored = {
           uid: user.uid,
           email: user.email,
@@ -44,6 +49,8 @@ export function createUserRepository(firestore: Firestore) {
           displayName: existing?.displayName ?? user.displayName,
           photoURL: existing?.photoURL ?? null,
           credits,
+          heldCredits: existing?.heldCredits ?? 0,
+          completedDonations: existing?.completedDonations ?? 0,
           preferredLocation: existing?.preferredLocation ?? DEFAULT_LOCATION,
           role: existing?.role ?? DEFAULT_ROLE,
           bio: existing?.bio ?? '',
