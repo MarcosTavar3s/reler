@@ -135,12 +135,12 @@ export default function ProfileSettingsModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#071317]/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+    <div className="mobile-modal fixed inset-0 z-50 overflow-y-auto bg-[#071317]/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-settings-title"
-        className="bg-white w-full max-w-3xl rounded-[28px] shadow-2xl shadow-[#071317]/30 border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200"
+        className="bg-white w-full max-w-3xl rounded-[28px] shadow-2xl shadow-[#071317]/30 border border-slate-200 overflow-hidden flex flex-col max-h-[92dvh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cabeçalho do Modal */}
@@ -512,7 +512,7 @@ export default function ProfileSettingsModal() {
           )}
 
           {/* Rodapé com Botões de Ação */}
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+          <div className="sticky bottom-0 z-10 bg-white py-3 border-t border-slate-200 flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
               onClick={() => setIsProfileModalOpen(false)}

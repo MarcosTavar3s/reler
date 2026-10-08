@@ -28,7 +28,7 @@ export default function ToastNotification() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 max-w-md animate-bounce-in">
+    <div className="toast-notification fixed left-4 right-4 bottom-24 sm:left-auto sm:right-6 z-50 sm:max-w-md animate-bounce-in">
       <div className={`flex items-start gap-3 p-4 rounded-xl border shadow-xl ${borders[toast.type || 'info']}`}>
         {icons[toast.type || 'info']}
         <div className="flex-1 text-sm font-medium text-slate-800 pr-2">

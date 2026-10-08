@@ -1,5 +1,5 @@
 import CreditExplanation from './CreditExplanation';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   BookOpen, 
   Library, 
@@ -20,6 +20,28 @@ import relerSimbolo from '../assets/REler-simbolo.svg';
 
 export default function Navbar() {
   const { logout } = useAuth();
+  const headerRef = useRef(null);
+  useEffect(() => {
+    const dismiss = e => {
+      if (e.type === 'keydown' && e.key !== 'Escape') return;
+      if (e.type === 'keydown' || !headerRef.current?.contains(e.target)) {
+        setShowProfileMenu(false);
+        setShowCreditsInfo(false);
+      }
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', dismiss);
+    };
+  }, []);
+  const navigate = tab => {
+    setActiveTab(tab);
+    setShowProfileMenu(false);
+    setShowCreditsInfo(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const { 
     user, 
@@ -43,12 +65,12 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+    <header ref={headerRef} className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-4">
           
           {/* Logo & Identidade com o Símbolo Oficial */}
-          <div className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group" onClick={() => setActiveTab('explore')}>
+          <button aria-label="REler, ir para explorar" className="flex shrink-0 items-center gap-2 sm:gap-3 cursor-pointer group" onClick={() => navigate('explore')}>
             <img
               src={relerSimbolo}
               alt="REler"
@@ -61,12 +83,12 @@ export default function Navbar() {
                 </span>
               </div>
             </div>
-          </div>
+          </button>
 
           {/* Abas Principais de Navegação */}
-          <nav className="hidden md:flex items-center gap-1 bg-slate-100/80 p-1.5 rounded-xl border border-slate-200/60">
+          <nav className="hidden xl:flex shrink-0 whitespace-nowrap items-center gap-1 bg-slate-100/80 p-1.5 rounded-xl border border-slate-200/60">
             <button
-              onClick={() => setActiveTab('explore')}
+              onClick={() => navigate('explore')}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
                 activeTab === 'explore'
                   ? 'bg-white text-brand-700 shadow-xs'
@@ -74,11 +96,11 @@ export default function Navbar() {
               }`}
             >
               <BookOpen className="w-4 h-4" />
-              <span>Explorar & Filtros</span>
+              <span>Explorar</span>
             </button>
 
             <button
-              onClick={() => setActiveTab('my_collection')}
+              onClick={() => navigate('my_collection')}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all relative ${
                 activeTab === 'my_collection'
                   ? 'bg-white text-brand-700 shadow-xs'
@@ -86,14 +108,14 @@ export default function Navbar() {
               }`}
             >
               <Library className="w-4 h-4" />
-              <span>Meu Acervo</span>
+              <span>Estante</span>
               <span className="px-1.5 py-0.2 text-xs font-bold rounded-full bg-slate-200 text-slate-700">
                 {myBooks.length}
               </span>
             </button>
 
             <button
-              onClick={() => setActiveTab('swaps')}
+              onClick={() => navigate('swaps')}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all relative ${
                 activeTab === 'swaps'
                   ? 'bg-white text-brand-700 shadow-xs'
@@ -101,7 +123,7 @@ export default function Navbar() {
               }`}
             >
               <ArrowRightLeft className="w-4 h-4" />
-              <span>Trocas & Chat</span>
+              <span>Trocas</span>
               {activeSwapsCount > 0 && (
                 <span className="px-1.5 py-0.2 text-xs font-bold rounded-full bg-accent-500 text-white animate-pulse">
                   {activeSwapsCount}
@@ -124,7 +146,7 @@ export default function Navbar() {
             {/* Widget de Créditos de Troca (RF04 - Estilo Duolingo) */}
             <div className="relative">
               <button
-                onClick={() => setShowCreditsInfo(!showCreditsInfo)}
+                onClick={() => { setShowCreditsInfo(!showCreditsInfo); setShowProfileMenu(false); }}
                 className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-accent-50 hover:bg-accent-100 text-accent-900 rounded-xl border border-accent-200/80 transition-all font-bold text-xs sm:text-sm shadow-xs group"
                 aria-expanded={showCreditsInfo} aria-label={"Créditos: " + Math.max(0, user.credits - (user.heldCredits || 0)) + " disponíveis. Entenda como funciona"} title="Créditos disponíveis para receber doações"
               >
@@ -158,7 +180,8 @@ export default function Navbar() {
             {/* Botão de Cadastro de Livro (RF02) */}
             <button
               onClick={handleOpenAddBook}
-              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-brand-200 transition-all active:scale-95 cursor-pointer"
+              aria-label="Cadastrar livro"
+              className="hidden sm:flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-brand-200 transition-all active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
               <span className="hidden sm:inline">Cadastrar Livro</span>
@@ -168,7 +191,9 @@ export default function Navbar() {
             {/* Perfil do Usuário com Dropdown e Logout */}
             <div className="relative">
               <button
-                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                aria-label="Menu da conta"
+                aria-expanded={showProfileMenu}
+                onClick={() => { setShowProfileMenu(!showProfileMenu); setShowCreditsInfo(false); }}
                 className="flex items-center gap-2 pl-1 sm:pl-2 border-l border-slate-200 hover:opacity-90 transition-opacity cursor-pointer group text-left"
               >
                 <img
@@ -176,7 +201,7 @@ export default function Navbar() {
                   alt={user.name}
                   className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-2 ring-brand-500/20 group-hover:ring-brand-500 transition-all"
                 />
-                <div className="hidden xl:block text-left">
+                <div className="hidden 2xl:block text-left">
                   <div className="text-xs font-bold text-slate-800 flex items-center gap-1">
                     <span className="max-w-[120px] truncate">{user.name}</span>
                     <span className="flex items-center text-accent-500 text-[10px] font-extrabold">
@@ -245,6 +270,9 @@ export default function Navbar() {
                       <span>Editar Meu Perfil & Foto</span>
                     </button>
 
+                    <button onClick={() => { setShowProfileMenu(false); setIsHowItWorksOpen(true); }} className="w-full py-2 px-3 text-left text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-xl flex items-center gap-2">
+                      <HelpCircle className="w-4 h-4" /><span>Como funciona</span>
+                    </button>
                     <button
                       onClick={() => {
                         setShowProfileMenu(false);
@@ -263,62 +291,24 @@ export default function Navbar() {
 
         </div>
 
-        {/* Barra de Navegação Mobile (RF03, RF02, RF04) */}
-        <div className="grid md:hidden grid-cols-3 gap-1 py-2 border-t border-slate-100 text-xs [&>button]:justify-center [&>button]:min-w-0">
-          <button
-            onClick={() => setActiveTab('explore')}
-            className={`flex items-center gap-1 py-1 px-2 rounded-lg font-semibold ${
-              activeTab === 'explore' ? 'text-brand-600 bg-brand-50' : 'text-slate-600'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Explorar</span>
+        <nav aria-label="Navegação principal mobile" className="mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-2 pt-2 backdrop-blur-md xl:hidden">
+          {[
+            { id: 'explore', label: 'Explorar', Icon: BookOpen },
+            { id: 'my_collection', label: 'Estante', Icon: Library },
+            { id: 'swaps', label: 'Trocas', Icon: ArrowRightLeft },
+          ].map(({ id, label, Icon }) => (
+            <button key={id} onClick={() => navigate(id)} aria-current={activeTab === id ? 'page' : undefined}
+              className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold transition-colors ${activeTab === id ? 'bg-brand-50 text-brand-800' : 'text-slate-500 hover:bg-slate-50'}`}>
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              <span>{label}</span>
+              {id === 'swaps' && activeSwapsCount > 0 && <span aria-label={`${activeSwapsCount} trocas em andamento`} className="absolute right-[20%] top-1 rounded-full bg-accent-500 px-1.5 text-[10px] text-white">{activeSwapsCount > 99 ? '99+' : activeSwapsCount}</span>}
+            </button>
+          ))}
+          <button onClick={handleOpenAddBook} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold text-brand-800 hover:bg-brand-50">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-700 text-white"><Plus className="h-5 w-5" aria-hidden="true" /></span>
+            <span>Cadastrar</span>
           </button>
-          <button
-            onClick={() => setActiveTab('my_collection')}
-            className={`flex items-center gap-1 py-1 px-2 rounded-lg font-semibold ${
-              activeTab === 'my_collection' ? 'text-brand-600 bg-brand-50' : 'text-slate-600'
-            }`}
-          >
-            <Library className="w-4 h-4" />
-            <span>Meu Acervo ({myBooks.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('swaps')}
-            className={`flex items-center gap-1 py-1 px-2 rounded-lg font-semibold relative ${
-              activeTab === 'swaps' ? 'text-brand-600 bg-brand-50' : 'text-slate-600'
-            }`}
-          >
-            <ArrowRightLeft className="w-4 h-4" />
-            <span>Trocas</span>
-            {activeSwapsCount > 0 && (
-              <span className="w-2 h-2 rounded-full bg-accent-500"></span>
-            )}
-          </button>
-          <button
-            onClick={() => setIsProfileModalOpen(true)}
-            className="flex items-center gap-1 py-1 px-2 text-[#078d87] font-semibold cursor-pointer"
-            title="Meu Perfil"
-          >
-            <UserCog className="w-4 h-4" />
-            <span>Perfil</span>
-          </button>
-          <button
-            onClick={() => setIsHowItWorksOpen(true)}
-            className="flex items-center gap-1 py-1 px-2 text-slate-500"
-          >
-            <HelpCircle className="w-4 h-4" />
-            <span>Como funciona</span>
-          </button>
-          <button
-            onClick={logout}
-            className="flex items-center gap-1 py-1 px-2 text-rose-600 font-semibold cursor-pointer"
-            title="Sair da conta"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Sair</span>
-          </button>
-        </div>
+        </nav>
 
       </div>
     </header>

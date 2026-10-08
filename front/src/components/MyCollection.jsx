@@ -78,7 +78,7 @@ export default function MyCollection() {
             </div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Minha estante</h1>
             <p className="mt-2 text-sm leading-6 text-brand-100 sm:text-base">
-              Organize seus livros, acompanhe as trocas e deixe disponíveis os títulos que quer compartilhar.
+              Seu acervo. Novas possibilidades.
             </p>
           </div>
 
@@ -120,7 +120,7 @@ export default function MyCollection() {
 
       {/* Barra de Filtro da Própria Estante */}
       <div className="bg-white rounded-2xl p-3 sm:p-4 shadow-xs border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto">
+        <div className="flex items-center gap-2 overflow-x-auto min-w-0 max-w-full w-full sm:w-auto">
           {[
             { id: 'all', label: 'Todos os Meus Livros', count: myBooks.length },
             { id: 'disponivel', label: 'Disponíveis', count: myAvailableBooks.length },

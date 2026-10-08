@@ -1,19 +1,13 @@
 import React, { useState } from 'react';
-import { 
-  Search, 
-  SlidersHorizontal, 
-  X, 
-  MapPin, 
-  Sparkles, 
-  Check, 
-  ArrowUpDown,
-  BookOpen,
-  Filter
-} from 'lucide-react';
+import { Search, SlidersHorizontal, X, Check, BookOpen, Monitor, Ruler, Feather, Rocket, Users, HeartPulse, Briefcase, PanelsTopLeft, Languages } from 'lucide-react';
 import { CATEGORIES, CONDITIONS, MEETING_POINTS } from '../data/constants';
 import { useApp } from '../context/AppContext';
 
-export default function SearchBarAndFilters({ totalResults }) {
+const categoryLabels = { 'Computação & TI': 'Tecnologia', 'Engenharia & Exatas': 'Exatas', 'Literatura Brasileira': 'Literatura', 'Ficção Científica & Fantasia': 'Ficção & fantasia', 'Ciências Humanas & Sociais': 'Humanidades', 'Medicina & Saúde': 'Saúde', 'Negócios & Economia': 'Negócios', 'HQ & Graphic Novels': 'HQs', 'Idiomas & Linguística': 'Idiomas' };
+const categoryIcons = { 'Computação & TI': Monitor, 'Engenharia & Exatas': Ruler, 'Literatura Brasileira': Feather, 'Ficção Científica & Fantasia': Rocket, 'Ciências Humanas & Sociais': Users, 'Medicina & Saúde': HeartPulse, 'Negócios & Economia': Briefcase, 'HQ & Graphic Novels': PanelsTopLeft, 'Idiomas & Linguística': Languages };
+function CategoryIcon({ category, ...props }) { const Icon = categoryIcons[category] || BookOpen; return <Icon {...props} />; }
+
+export default function SearchBarAndFilters() {
   const {
     books,
     searchQuery,
@@ -41,7 +35,6 @@ export default function SearchBarAndFilters({ totalResults }) {
     return books.filter((b) => b.category === category).length;
   };
 
-  const quickSearchTags = ['Cálculo', 'Clean Code', 'Algoritmos', 'Torto Arado', 'Ficção Científica', 'BCZM'];
 
   // Verifica se há filtros ativos além do padrão
   const hasActiveFilters = 
@@ -54,49 +47,24 @@ export default function SearchBarAndFilters({ totalResults }) {
     !onlyAvailable;
 
   return (
-    <div className="bg-white rounded-3xl p-5 sm:p-7 shadow-xs border border-slate-200/80 mb-8 transition-all">
+    <div className="discovery-search">
       
-      {/* Título da Seção & Descrição */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <span>Explorar Acervo da Comunidade</span>
-          </h2>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Descubra livros físicos disponíveis para troca direta 1:1 na UFRN e proximidades
-          </p>
-        </div>
-
-        {/* Contador e Limpar Filtros */}
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          <span className="text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
-            {totalResults} {totalResults === 1 ? 'livro encontrado' : 'livros encontrados'}
-          </span>
-          {hasActiveFilters && (
-            <button
-              onClick={clearFilters}
-              className="text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Limpar filtros</span>
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* Barra de Busca Principal */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div className="relative flex-1">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <div className="relative flex-1 min-w-0">
           <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
-            type="text"
+            type="search"
+            aria-label="Buscar livros por título, autor ou ISBN"
+            enterKeyHint="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar por título, autor, palavras-chave ou ISBN (ex: Cálculo, Clean Code, 978857...)"
+            placeholder="Título, autor ou ISBN"
             className="w-full pl-12 pr-10 py-3.5 bg-slate-50 hover:bg-slate-100/70 focus:bg-white text-slate-900 placeholder-slate-400 rounded-2xl border border-slate-200 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 transition-all text-sm font-medium outline-hidden"
           />
           {searchQuery && (
             <button
+              aria-label="Limpar busca"
               onClick={() => setSearchQuery('')}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
             >
@@ -107,6 +75,9 @@ export default function SearchBarAndFilters({ totalResults }) {
 
         {/* Botão para Filtros Avançados */}
         <button
+          aria-label={isAdvancedOpen ? 'Fechar filtros' : 'Filtrar e ordenar'}
+          aria-expanded={isAdvancedOpen}
+          aria-controls="advanced-filters"
           onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
           className={`flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl border font-bold text-sm transition-all cursor-pointer ${
             isAdvancedOpen || hasActiveFilters
@@ -115,32 +86,15 @@ export default function SearchBarAndFilters({ totalResults }) {
           }`}
         >
           <SlidersHorizontal className="w-4 h-4 text-brand-600" />
-          <span>Filtros Avançados</span>
+          <span className="hidden sm:inline">{isAdvancedOpen ? 'Fechar filtros' : 'Filtros'}</span>
           {(selectedCondition !== 'all' || selectedLocation !== 'all' || maxDistance < 10) && (
             <span className="w-2 h-2 rounded-full bg-brand-600"></span>
           )}
         </button>
       </div>
 
-      {/* Sugestões Rápidas de Busca */}
-      <div className="flex items-center gap-2 mt-3 overflow-x-auto pb-1 text-xs">
-        <span className="text-slate-400 font-medium shrink-0 flex items-center gap-1">
-          <Sparkles className="w-3 h-3 text-accent-500" />
-          Buscas comuns:
-        </span>
-        {quickSearchTags.map((tag) => (
-          <button
-            key={tag}
-            onClick={() => setSearchQuery(tag)}
-            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-600 transition-colors shrink-0 font-medium cursor-pointer"
-          >
-            {tag}
-          </button>
-        ))}
-      </div>
-
       {/* Carrossel de Categorias / Gêneros com Contadores */}
-      <div className="mt-5 pt-4 border-t border-slate-100">
+      <div className="mt-3 sm:mt-4">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {CATEGORIES.map((category) => {
             const count = getCategoryCount(category);
@@ -148,16 +102,17 @@ export default function SearchBarAndFilters({ totalResults }) {
             return (
               <button
                 key={category}
+                aria-pressed={isSelected}
                 onClick={() => setSelectedCategory(category)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer ${
                   isSelected
                     ? 'bg-brand-600 text-white shadow-md shadow-brand-100'
                     : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
                 }`}
               >
-                <span>{category}</span>
+                <CategoryIcon category={category} className="h-4 w-4" aria-hidden="true" /><span>{categoryLabels[category] || category}</span>
                 <span
-                  className={`text-[11px] px-1.5 py-0.2 rounded-full ${
+                  className={`hidden sm:inline text-[11px] px-1.5 py-0.2 rounded-full ${
                     isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
                   }`}
                 >
@@ -169,9 +124,11 @@ export default function SearchBarAndFilters({ totalResults }) {
         </div>
       </div>
 
+      {hasActiveFilters && <button onClick={clearFilters} className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-800"><X size={14} aria-hidden="true" />Limpar filtros</button>}
+
       {/* Painel Expansível de Filtros Avançados (RF03) */}
       {isAdvancedOpen && (
-        <div className="mt-5 pt-5 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 animate-in fade-in slide-in-from-top-3">
+        <div id="advanced-filters" className="mt-5 pt-5 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 animate-in fade-in slide-in-from-top-3">
           
           {/* 1. Estado de Conservação */}
           <div>

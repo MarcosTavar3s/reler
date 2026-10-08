@@ -96,13 +96,15 @@ export default function BookGrid({ onFilterCountChange }) {
   return (
     <div>
       {/* Controles de Visualização */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-4">
         <div className="text-xs sm:text-sm font-semibold text-slate-500">
-          Exibindo <span className="font-extrabold text-slate-800">{filteredBooks.length}</span> livros no catálogo
+          <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">Na comunidade <span className="ml-1 text-sm font-medium text-slate-500">{filteredBooks.length}</span></h2>
         </div>
 
         <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
           <button
+            aria-label="Visualização em grade"
+            aria-pressed={viewMode === 'grid'}
             onClick={() => setViewMode('grid')}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
               viewMode === 'grid' ? 'bg-white text-brand-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
@@ -112,6 +114,8 @@ export default function BookGrid({ onFilterCountChange }) {
             <LayoutGrid className="w-4 h-4" />
           </button>
           <button
+            aria-label="Visualização em lista"
+            aria-pressed={viewMode === 'list'}
             onClick={() => setViewMode('list')}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
               viewMode === 'list' ? 'bg-white text-brand-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
@@ -126,7 +130,7 @@ export default function BookGrid({ onFilterCountChange }) {
       {/* Grid de Livros, Loading State ou Empty State */}
       {isDataLoading ? (
         viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 animate-pulse">
+          <div className="catalog-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 animate-pulse">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
               <div key={n} className="bg-white rounded-3xl border border-slate-200 p-4 space-y-4">
                 <div className="aspect-[3/4] bg-slate-100 rounded-2xl w-full" />
@@ -155,7 +159,7 @@ export default function BookGrid({ onFilterCountChange }) {
         <div
           className={
             viewMode === 'grid'
-              ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6'
+              ? 'catalog-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5'
               : 'flex flex-col gap-4'
           }
         >
@@ -164,7 +168,7 @@ export default function BookGrid({ onFilterCountChange }) {
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-lg mx-auto shadow-xs">
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-12 text-center max-w-lg mx-auto shadow-xs">
           <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-4">
             <BookX className="w-8 h-8" />
           </div>

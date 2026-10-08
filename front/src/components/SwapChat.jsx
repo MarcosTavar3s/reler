@@ -120,7 +120,7 @@ export default function SwapChat({ swap, draft, onDraftChange }) {
           <div key={m.id} className="text-center text-xs text-slate-500 rounded-xl bg-slate-100 p-2">{m.text}</div>
         ) : (
           <div key={m.id} className={'flex flex-col ' + (m.senderId === user.id ? 'items-end' : 'items-start')}>
-            <div className={'max-w-[85%] rounded-2xl px-4 py-3 whitespace-pre-wrap break-words text-sm ' +
+            <div className={'max-w-[85%] rounded-2xl px-4 py-3 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm ' +
               (m.senderId === user.id ? 'bg-brand-600 text-white' : 'bg-white border border-slate-200 text-slate-800')}>
               <span className="block text-xs font-bold opacity-75 mb-1">{m.senderId === user.id ? 'Você' : swap.otherUser.name}</span>
               {m.text}

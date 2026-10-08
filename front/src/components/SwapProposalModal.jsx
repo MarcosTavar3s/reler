@@ -53,9 +53,9 @@ export default function SwapProposalModal() {
       }
     } finally { setBusy(false); }
   };
-  return <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+  return <div className="mobile-modal fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
     <section ref={dialog} role="dialog" aria-modal="true" aria-labelledby="proposal-title" tabIndex={-1}
-      className="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 space-y-5 my-auto shadow-2xl outline-none">
+      className="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 space-y-5 my-auto shadow-2xl outline-none max-h-[92dvh] overflow-y-auto">
       <div className="flex justify-between gap-3">
         <div><p className="text-xs font-bold uppercase tracking-wider text-brand-700 mb-1">Um novo capítulo</p><h2 id="proposal-title" className="font-extrabold text-2xl text-slate-900">Solicitar livro</h2></div>
         <button disabled={busy} onClick={() => setSelectedBookForSwap(null)} aria-label="Fechar" className="p-2 rounded-xl hover:bg-slate-100 self-start"><X /></button>

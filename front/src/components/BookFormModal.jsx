@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   Search, 
@@ -13,7 +13,8 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { CATEGORIES, CONDITIONS, MEETING_POINTS } from '../data/constants';
-import { searchBookByQuery, getPopularPresets } from '../services/bookApiService';
+import { searchBookByQuery, getBookDetails, getPopularPresets } from '../services/bookApiService';
+import BookCover from './BookCover';
 import { useApp } from '../context/AppContext';
 
 export default function BookFormModal() {
@@ -33,13 +34,13 @@ export default function BookFormModal() {
   const [formData, setFormData] = useState({
     title: '',
     author: '',
-    category: 'Computação & TI',
+    category: '',
     exchangePreference: 'ambos',
     condition: 'seminovo',
     conditionNotes: '',
     isbn: '',
     publisher: '',
-    year: new Date().getFullYear(),
+    year: '',
     pages: '',
     coverUrl: '',
     description: '',
@@ -52,20 +53,37 @@ export default function BookFormModal() {
   const [apiResults, setApiResults] = useState([]);
   const [apiMessage, setApiMessage] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [selectingId, setSelectingId] = useState(null);
+  const [previousImport, setPreviousImport] = useState(null);
+  const requestRef = useRef(null);
+  const requestVersion = useRef(0);
+  const bibliographicFields = ['title', 'author', 'category', 'isbn', 'publisher', 'year', 'pages', 'coverUrl', 'description'];
+  const cancelLookup = () => {
+    requestVersion.current += 1;
+    requestRef.current?.abort();
+    setIsSearchingApi(false);
+    setSelectingId(null);
+  };
+  useEffect(() => {
+    return () => { requestVersion.current += 1; requestRef.current?.abort(); };
+  }, [isBookFormOpen]);
 
   // Inicializa dados quando abre em modo de edição
   useEffect(() => {
+    setSelectingId(null);
+    setIsSearchingApi(false);
+    setPreviousImport(null);
     if (bookToEdit) {
       setFormData({
         title: bookToEdit.title || '',
         author: bookToEdit.author || '',
-        category: bookToEdit.category || 'Computação & TI',
+        category: bookToEdit.category || '',
         exchangePreference: bookToEdit.exchangePreference || 'ambos',
         condition: bookToEdit.condition || 'seminovo',
         conditionNotes: bookToEdit.conditionNotes || '',
         isbn: bookToEdit.isbn || '',
         publisher: bookToEdit.publisher || '',
-        year: bookToEdit.year || new Date().getFullYear(),
+        year: bookToEdit.year || '',
         pages: bookToEdit.pages || '',
         coverUrl: bookToEdit.coverUrl || '',
         description: bookToEdit.description || '',
@@ -78,14 +96,15 @@ export default function BookFormModal() {
       setFormData({
         title: '',
         author: '',
-        category: 'Computação & TI',
+        category: '',
+        exchangePreference: 'ambos',
         condition: 'seminovo',
         conditionNotes: '',
         isbn: '',
         publisher: '',
-        year: new Date().getFullYear(),
+        year: '',
         pages: '',
-        coverUrl: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&auto=format&fit=crop&q=80',
+        coverUrl: '',
         description: '',
         location: user.preferredLocation,
       });
@@ -97,56 +116,61 @@ export default function BookFormModal() {
 
   if (!isBookFormOpen) return null;
 
-  // Busca na Google Books / Open Library API
   const handleApiSearch = async (queryToSearch) => {
-    const q = queryToSearch || apiSearchQuery;
-    if (!q || !q.trim()) return;
-
+    const q = (queryToSearch || apiSearchQuery).trim();
+    if (!q) return;
+    cancelLookup();
+    const version = requestVersion.current;
+    const controller = new AbortController();
+    requestRef.current = controller;
     setIsSearchingApi(true);
+    setApiResults([]);
     setApiMessage(null);
     try {
-      const results = await searchBookByQuery(q);
+      const results = await searchBookByQuery(q, { signal: controller.signal });
+      if (version !== requestVersion.current) return;
       setApiResults(results);
-      if (results.length === 0) {
-        setApiMessage({
-          type: 'warning',
-          text: 'Nenhum resultado retornado pelas APIs. Você pode preencher os dados manualmente abaixo.',
-        });
-      } else {
-        setApiMessage({
-          type: 'success',
-          text: `Encontramos ${results.length} resultado(s) via ${results[0].source}! Clique em um para preencher automaticamente.`,
-        });
-      }
+      setApiMessage({ type: results.length ? 'success' : 'warning', text: results.length
+        ? `${results.length} edições encontradas. Escolha a do seu exemplar.`
+        : 'Nenhuma edição encontrada. Tente título e autor ou preencha abaixo.' });
     } catch (err) {
-      setApiMessage({
-        type: 'error',
-        text: 'Erro ao consultar a API. Preencha manualmente ou selecione um preset.',
-      });
+      if (version !== requestVersion.current || err.name === 'AbortError') return;
+      setApiMessage({ type: 'error', text: err.message });
     } finally {
-      setIsSearchingApi(false);
+      if (version === requestVersion.current) setIsSearchingApi(false);
     }
   };
 
-  // Aplica o livro retornado da API aos campos do formulário
-  const applyApiBook = (book) => {
-    setFormData((prev) => ({
-      ...prev,
-      title: book.title || prev.title,
-      author: book.author || prev.author,
-      category: book.category || prev.category,
-      isbn: book.isbn || prev.isbn,
-      publisher: book.publisher || prev.publisher,
-      year: book.year || prev.year,
-      pages: book.pages || prev.pages,
-      coverUrl: book.coverUrl || prev.coverUrl,
-      description: book.description || prev.description,
-    }));
-    setApiResults([]);
-    setApiMessage({
-      type: 'success',
-      text: `Dados do livro "${book.title}" preenchidos automaticamente! Agora informe o estado de conservação.`,
-    });
+  const applyApiBook = async book => {
+    cancelLookup();
+    const version = requestVersion.current;
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const before = { ...formData };
+    setSelectingId(book.id);
+    setApiMessage({ type: 'success', text: 'Buscando os detalhes desta edição…' });
+    try {
+      const details = await getBookDetails(book, { signal: controller.signal });
+      if (version !== requestVersion.current) return;
+      const imported = Object.fromEntries(bibliographicFields.map(field => [field, details[field] || '']));
+      setFormData(prev => ({ ...prev, ...Object.fromEntries(Object.entries(imported).map(([field, value]) =>
+        [field, prev[field] !== before[field] ? prev[field] : value])) }));
+      setPreviousImport({ before, imported });
+      setApiResults([]);
+      const count = bibliographicFields.filter(field => details[field]).length;
+      setApiMessage({ type: 'success', text: `${count} campos encontrados. Confira a edição e complete o que faltar.` });
+    } catch (err) {
+      if (version === requestVersion.current && err.name !== 'AbortError') setApiMessage({ type: 'error', text: 'Não foi possível carregar os detalhes. Tente novamente.' });
+    } finally {
+      if (version === requestVersion.current) setSelectingId(null);
+    }
+  };
+  const undoImport = () => {
+    if (!previousImport) return;
+    setFormData(prev => ({ ...prev, ...Object.fromEntries(bibliographicFields.map(field =>
+      [field, prev[field] === previousImport.imported[field] ? previousImport.before[field] : prev[field]])) }));
+    setPreviousImport(null);
+    setApiMessage(null);
   };
 
   // Upload de Foto Local: a imagem é reduzida (máx. 480px, JPEG) antes de ser salva com o livro,
@@ -196,8 +220,8 @@ export default function BookFormModal() {
   const presets = getPopularPresets();
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in">
-      <div className="bg-white rounded-3xl max-w-3xl w-full my-auto shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="mobile-modal fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in">
+      <div role="dialog" aria-modal="true" aria-label={isEditMode ? 'Editar livro' : 'Cadastrar livro'} className="bg-white rounded-3xl max-w-3xl w-full my-auto shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92dvh]">
         
         {/* Cabeçalho da Modal */}
         <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between shrink-0">
@@ -214,6 +238,7 @@ export default function BookFormModal() {
               setIsBookFormOpen(false);
               setBookToEdit(null);
             }}
+            aria-label="Fechar cadastro de livro"
             className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -230,44 +255,46 @@ export default function BookFormModal() {
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-brand-600" />
                   <span className="text-xs sm:text-sm font-extrabold text-brand-950">
-                    Preenchimento Automático via Google Books API
+                    Encontre seu livro
                   </span>
                 </div>
                 <span className="text-[10px] text-brand-600 font-semibold bg-white px-2 py-0.5 rounded-md border border-brand-100">
-                  Google Books / OpenLibrary
+                  Busca por edição
                 </span>
               </div>
               <p className="text-xs text-brand-900/80 mb-3 leading-relaxed">
-                Digite o <strong>ISBN</strong> do livro ou busque pelo <strong>título</strong> para carregar capa, autor, sinopse e ano automaticamente:
+                Use o <strong>ISBN</strong> para encontrar a edição exata, ou busque por <strong>título e autor</strong>.
               </p>
 
               <div className="flex gap-2">
-                <div className="relative flex-1">
+                <div className="relative flex-1 min-w-0">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={apiSearchQuery}
-                    onChange={(e) => setApiSearchQuery(e.target.value)}
+                    onChange={(e) => { cancelLookup(); setApiSearchQuery(e.target.value); setApiResults([]); setApiMessage(null); }}
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApiSearch())}
-                    placeholder="Ex: 9788575225639 ou Código Limpo ou Cálculo Stewart"
+                    aria-label="Buscar edição por ISBN, título ou autor"
+                    enterKeyHint="search"
+                    placeholder="ISBN, título ou autor"
                     className="w-full pl-9 pr-3 py-2.5 bg-white text-slate-900 placeholder-slate-400 text-xs sm:text-sm rounded-xl border border-brand-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden font-medium"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => handleApiSearch()}
-                  disabled={isSearchingApi || !apiSearchQuery.trim()}
+                  disabled={isSearchingApi || Boolean(selectingId) || !apiSearchQuery.trim()}
                   className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   {isSearchingApi ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Consultando...</span>
+                      <span>Buscando…</span>
                     </>
                   ) : (
                     <>
                       <Search className="w-4 h-4" />
-                      <span>Buscar na API</span>
+                      <span>Buscar</span>
                     </>
                   )}
                 </button>
@@ -275,14 +302,14 @@ export default function BookFormModal() {
 
               {/* Exemplos Rápidos para Demonstração */}
               <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto text-[11px] pb-1">
-                <span className="text-brand-800/70 font-semibold shrink-0">Exemplos rápidos:</span>
+                <span className="text-brand-800/70 font-semibold shrink-0">Sugestões:</span>
                 {presets.map((p) => (
                   <button
                     key={p.label}
                     type="button"
                     onClick={() => {
-                      setApiSearchQuery(p.isbn || p.title);
-                      applyApiBook(p);
+                      setApiSearchQuery(p.title);
+                      handleApiSearch(p.title);
                     }}
                     className="px-2 py-0.5 bg-white hover:bg-brand-100 text-brand-700 rounded-md border border-brand-200 shrink-0 font-medium cursor-pointer transition-colors"
                   >
@@ -294,6 +321,7 @@ export default function BookFormModal() {
               {/* Feedback da API */}
               {apiMessage && (
                 <div
+                  role="status"
                   className={`mt-3 p-3 rounded-xl text-xs font-medium flex items-start gap-2 ${
                     apiMessage.type === 'success'
                       ? 'bg-brand-50 text-brand-800 border border-brand-200'
@@ -304,42 +332,26 @@ export default function BookFormModal() {
                 >
                   <Check className="w-4 h-4 shrink-0 mt-0.5" />
                   <span className="flex-1">{apiMessage.text}</span>
+                  {previousImport && !selectingId && <button type="button" onClick={undoImport} className="shrink-0 underline">Desfazer</button>}
                 </div>
               )}
 
-              {/* Lista de Resultados da API para Escolha */}
               {apiResults.length > 0 && (
-                <div className="mt-3 space-y-2 max-h-48 overflow-y-auto pr-1">
-                  <div className="text-[11px] font-bold text-brand-900 uppercase tracking-wider">
-                    Selecione a edição correta:
-                  </div>
-                  {apiResults.map((res, index) => (
-                    <div
-                      key={index}
-                      onClick={() => applyApiBook(res)}
-                      className="p-2.5 bg-white hover:bg-brand-50/70 border border-brand-100 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-colors shadow-2xs"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={res.coverUrl}
-                          alt={res.title}
-                          className="w-8 h-11 object-cover rounded shadow-2xs shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-slate-900 truncate">{res.title}</h4>
-                          <p className="text-[11px] text-slate-500 truncate">{res.author}</p>
-                          <div className="text-[10px] text-brand-600 font-semibold mt-0.5">
-                            {res.publisher && `${res.publisher} • `}{res.year && `${res.year} • `}{res.isbn && `ISBN: ${res.isbn}`}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="px-2.5 py-1 bg-brand-600 text-white text-[11px] font-bold rounded-lg shrink-0"
-                      >
-                        Usar estes dados
-                      </button>
-                    </div>
+                <div className="mt-3 space-y-2 max-h-80 overflow-y-auto pr-1" aria-label="Edições encontradas">
+                  {apiResults.map(res => (
+                    <button type="button" key={res.id} onClick={() => applyApiBook(res)} disabled={Boolean(selectingId)}
+                      aria-label={`Usar edição ${res.title}, ${res.publisher || 'editora não informada'}, ${res.year || 'ano não informado'}`}
+                      className="w-full p-3 text-left bg-white hover:bg-brand-50 border border-brand-100 rounded-xl flex items-center gap-3 transition-colors disabled:opacity-60">
+                      <span className="block w-12 h-18 shrink-0 overflow-hidden rounded shadow-sm"><BookCover book={res} /></span>
+                      <span className="min-w-0 flex-1">
+                        <strong className="block text-sm text-slate-900 line-clamp-2">{res.title}</strong>
+                        <span className="block text-xs text-slate-500 truncate">{res.author || 'Autor não informado'}</span>
+                        <span className="block text-[11px] text-slate-600 mt-1">{[res.publisher, res.year, res.pages && `${res.pages} págs.`, ['pt', 'por'].includes(res.language) && 'Português'].filter(Boolean).join(' · ') || 'Detalhes ao selecionar'}</span>
+                        {res.isbn && <span className="block text-[10px] text-slate-500 mt-0.5">ISBN {res.isbn}</span>}
+                        <span className="block text-[10px] text-brand-700 mt-1">{res.source}</span>
+                      </span>
+                      {selectingId === res.id ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-brand-600" /> : <Check className="h-5 w-5 shrink-0 text-brand-600" />}
+                    </button>
                   ))}
                 </div>
               )}
@@ -392,10 +404,13 @@ export default function BookFormModal() {
                   Gênero / Categoria *
                 </label>
                 <select
+                  required
+                  aria-label="Gênero ou categoria"
                   value={formData.category}
                   onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden cursor-pointer"
                 >
+                  <option value="">Selecione uma categoria</option>
                   {CATEGORIES.filter((c) => c !== 'Todos').map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
@@ -481,14 +496,10 @@ export default function BookFormModal() {
               <div className="flex items-center gap-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
                 {/* Visualizador da Capa */}
                 <div className="w-16 h-22 rounded-lg bg-slate-200 overflow-hidden shrink-0 shadow-2xs border border-slate-300">
-                  <img
-                    src={formData.coverUrl || 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&auto=format&fit=crop&q=80'}
-                    alt="Pré-visualização"
-                    className="w-full h-full object-cover"
-                  />
+                  <BookCover book={formData} />
                 </div>
 
-                <div className="flex-1 space-y-2">
+                <div className="flex-1 min-w-0 space-y-2">
                   <input
                     type="url"
                     value={formData.coverUrl}
@@ -497,7 +508,7 @@ export default function BookFormModal() {
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:border-brand-500 outline-hidden"
                   />
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <label className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer shadow-2xs transition-colors">
                       <Upload className="w-3.5 h-3.5 text-brand-600" />
                       <span>Fazer upload de foto do livro</span>
@@ -567,6 +578,7 @@ export default function BookFormModal() {
                 Sinopse / Resumo do Livro
               </label>
               <textarea
+                maxLength={4000}
                 rows={3}
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -606,7 +618,7 @@ export default function BookFormModal() {
             <button
               type="submit"
               form="book-form"
-              disabled={isSaving}
+              disabled={isSaving || Boolean(selectingId)}
               className="flex-1 sm:flex-initial px-6 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-60 disabled:cursor-wait text-white rounded-xl text-xs sm:text-sm font-extrabold shadow-md shadow-brand-200 transition-all cursor-pointer flex items-center justify-center gap-2"
             >
               <Check className="w-4 h-4" />
