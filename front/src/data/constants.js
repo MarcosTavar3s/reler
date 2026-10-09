@@ -21,14 +21,6 @@ export const CONDITIONS = [
   { id: 'marcas', label: 'Usado - Com Marcas', description: 'Possui grifos, anotações ou páginas amareladas', badgeColor: 'bg-orange-50 text-orange-700 border-orange-200' },
 ];
 
-// Os mesmos pontos têm coordenadas no backend (back/src/locations.ts), usadas para calcular distâncias.
-export const MEETING_POINTS = [
-  'UFRN - Biblioteca Central Zila Mamede (BCZM)',
-  'UFRN - Centro de Convivência Djalma Marinho',
-  'UFRN - Escola de Ciências e Tecnologia (ECT)',
-  'UFRN - Setor de Aulas IV (Próximo à Reitoria)',
-  'UFRN - DIMAp (Departamento de Informática)',
-  'UFRN - Praça Cívica do Campus Central',
-  'Natal - Midway Mall (Praça de Alimentação)',
-  'Natal - Praça de Mirassol',
-];
+// Pontos de encontro baseados em loc.csv (coordenadas e metadados em ./locations.js)
+export { MEETING_POINTS, LOCATIONS_DATA, normalizeLocationName } from './locations.js';
+

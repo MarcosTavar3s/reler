@@ -15,6 +15,8 @@ import {
   Sparkles
 } from 'lucide-react';
 import { CONDITIONS } from '../data/constants';
+import { formatDistanceWithLabel } from '../utils/geo';
+import LocationsMap from './LocationsMap';
 import { useApp } from '../context/AppContext';
 import relerSimbolo from '../assets/REler-simbolo.svg';
 
@@ -30,10 +32,16 @@ export default function BookDetailModal() {
     user 
   } = useApp();
 
+  const [showLocationMap, setShowLocationMap] = React.useState(false);
+
+  React.useEffect(() => {
+    setShowLocationMap(false);
+  }, [selectedBookForDetail?.id]);
+
   if (!selectedBookForDetail) return null;
 
   const book = selectedBookForDetail;
-  const isOwner = book.ownerId === user.id;
+  const isOwner = Boolean(user && book.ownerId === (user.id || user.uid));
 
   const conditionConfig = CONDITIONS.find((c) => c.id === book.condition) || {
     label: book.condition,
@@ -142,7 +150,7 @@ export default function BookDetailModal() {
                 </div>
                 <div>
                   <span className="text-slate-400 block font-medium">Distância</span>
-                  <span className="font-bold text-brand-600">{book.distanceKm} km de você</span>
+                  <span className="font-bold text-brand-600">{formatDistanceWithLabel(book.distanceKm)}</span>
                 </div>
               </div>
 
@@ -155,6 +163,12 @@ export default function BookDetailModal() {
                   {book.description || 'Nenhuma descrição detalhada informada pelo cadastrador.'}
                 </p>
               </div>
+
+              {showLocationMap && (
+                <div className="rounded-2xl overflow-hidden border border-slate-200">
+                  <LocationsMap initialFocusLocation={book.location} compact={true} showCatalogFilter={false} />
+                </div>
+              )}
 
               {/* Card do Dono / Leitor */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
@@ -176,6 +190,10 @@ export default function BookDetailModal() {
                       <MapPin className="w-3 h-3 text-brand-600" />
                       <span>{book.location}</span>
                     </div>
+                    <button type="button" onClick={() => setShowLocationMap(p => !p)} className="mt-1 text-[11px] font-bold text-brand-600 hover:text-brand-800 flex items-center gap-1 cursor-pointer">
+                      <MapPin className="w-3 h-3" />
+                      <span>{showLocationMap ? "Ocultar mapa" : "Ver ponto no mapa"}</span>
+                    </button>
                   </div>
                 </div>
 

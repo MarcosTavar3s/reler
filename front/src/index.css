@@ -170,6 +170,51 @@
   .cover-author { font-size: 8px; }
   .cover-note { font-size: 6px; }
   .catalog-card-list .catalog-cover { width: 105px; padding: 18px 12px; }
-  .catalog-card-list .catalog-card-bottom { flex-direction: column; align-items: stretch; }
   .catalog-card-list .catalog-action { width: 100%; }
+}
+
+/* Estilos de Alta Fidelidade para o Mapa Interativo de Pontos e Distâncias */
+.leaflet-container {
+  font-family: inherit;
+  z-index: 10;
+}
+.reler-map-popup .leaflet-popup-content-wrapper {
+  padding: 0;
+  border-radius: 1.25rem;
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+.reler-map-popup .leaflet-popup-content {
+  margin: 0;
+  line-height: inherit;
+}
+.reler-map-popup .leaflet-popup-tip-container {
+  margin-top: -1px;
+}
+.reler-map-popup .leaflet-popup-tip {
+  background: white;
+  box-shadow: none;
+}
+.reler-distance-badge {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  font-weight: 700 !important;
+  font-size: 11px !important;
+  padding: 3px 8px !important;
+  border-radius: 9999px !important;
+  border: 1.5px solid #ffffff !important;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.2) !important;
+  pointer-events: none;
+}
+.reler-distance-badge::before {
+  display: none !important;
+}
+@keyframes reler-pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.8; }
+  50% { transform: scale(1.4); opacity: 0.2; }
+  100% { transform: scale(0.9); opacity: 0.8; }
+}
+.reler-pulse-effect {
+  animation: reler-pulse-ring 2.5s infinite ease-in-out;
 }

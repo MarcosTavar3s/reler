@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, SlidersHorizontal, X, Check, BookOpen, Monitor, Ruler, Feather, Rocket, Users, HeartPulse, Briefcase, PanelsTopLeft, Languages } from 'lucide-react';
+import { Search, SlidersHorizontal, X, Check, BookOpen, MapPin, Monitor, Ruler, Feather, Rocket, Users, HeartPulse, Briefcase, PanelsTopLeft, Languages } from 'lucide-react';
 import { CATEGORIES, CONDITIONS, MEETING_POINTS } from '../data/constants';
 import { useApp } from '../context/AppContext';
 
@@ -24,7 +24,9 @@ export default function SearchBarAndFilters() {
     setSortBy,
     onlyAvailable,
     setOnlyAvailable,
-    clearFilters
+    clearFilters,
+    viewMode,
+    setViewMode
   } = useApp();
 
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
@@ -72,6 +74,21 @@ export default function SearchBarAndFilters() {
             </button>
           )}
         </div>
+
+                {/* Alternar Visualização do Mapa */}
+        <button
+          aria-label={viewMode === 'map' ? 'Fechar visualização do mapa' : 'Abrir visualização do mapa'}
+          onClick={() => setViewMode(viewMode === 'map' ? 'grid' : 'map')}
+          className={`flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-3.5 rounded-2xl border font-bold text-sm transition-all cursor-pointer ${
+            viewMode === 'map'
+              ? 'bg-brand-600 text-white border-brand-700 shadow-xs'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+          }`}
+          title="Ver mapa geográfico com distâncias"
+        >
+          <MapPin className={`w-4 h-4 ${viewMode === 'map' ? 'text-white' : 'text-brand-600'}`} />
+          <span className="hidden sm:inline">{viewMode === 'map' ? 'Ver Grade' : 'Mapa'}</span>
+        </button>
 
         {/* Botão para Filtros Avançados */}
         <button
@@ -166,9 +183,19 @@ export default function SearchBarAndFilters() {
 
           {/* 2. Ponto de Encontro / Localização Aproximada */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-              Ponto de Encontro / Campus
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Ponto de Encontro / Campus
+              </label>
+              <button
+                type="button"
+                onClick={() => setViewMode('map')}
+                className="text-[11px] font-bold text-brand-600 hover:text-brand-800 flex items-center gap-1 cursor-pointer"
+              >
+                <MapPin className="w-3 h-3" />
+                <span>Ver no mapa</span>
+              </button>
+            </div>
             <select
               value={selectedLocation}
               onChange={(e) => setSelectedLocation(e.target.value)}

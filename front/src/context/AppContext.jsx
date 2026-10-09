@@ -49,6 +49,7 @@ export function AppProvider({ children }) {
   const [maxDistance, setMaxDistance] = useState(10); // km
   const [sortBy, setSortBy] = useState('recent'); // 'recent', 'distance', 'title', 'reputation'
   const [onlyAvailable, setOnlyAvailable] = useState(true);
+  const [viewMode, setViewMode] = useState('grid'); // 'grid', 'list', 'map'
 
   // Modais
   const [selectedBookForDetail, setSelectedBookForDetail] = useState(null);
@@ -361,6 +362,8 @@ export function AppProvider({ children }) {
         onlyAvailable,
         setOnlyAvailable,
         clearFilters,
+        viewMode,
+        setViewMode,
         // Ações de Livros
         addBook,
         updateBook,

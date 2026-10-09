@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, ArrowRightLeft, Gift } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { MEETING_POINTS } from '../data/constants';
+import { calculateDistanceBetweenLocations, formatDistance, estimateWalkingMinutes } from '../utils/geo';
+import LocationsMap from './LocationsMap';
+import { MapPin } from 'lucide-react';
 export default function SwapProposalModal() {
   const { selectedBookForSwap: book, setSelectedBookForSwap, myAvailableBooks, user,
     proposeSwap, setActiveSwapForChat, setActiveTab, setIsBookFormOpen } = useApp();
@@ -9,6 +12,7 @@ export default function SwapProposalModal() {
   const [offeredId, setOfferedId] = useState('');
   const [meetingPoint, setMeetingPoint] = useState('');
   const [message, setMessage] = useState('');
+  const [showMapPicker, setShowMapPicker] = useState(false);
   const [busy, setBusy] = useState(false);
   const request = useRef(null);
   const dialog = useRef(null);

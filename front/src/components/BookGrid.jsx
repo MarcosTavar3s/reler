@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { LayoutGrid, List, BookX, Plus, Sparkles } from 'lucide-react';
+import { LayoutGrid, List, MapPin, BookX, Plus, Sparkles } from 'lucide-react';
 import BookCard from './BookCard';
+import LocationsMap from './LocationsMap';
 import { useApp } from '../context/AppContext';
 
 export default function BookGrid({ onFilterCountChange }) {
@@ -16,10 +17,14 @@ export default function BookGrid({ onFilterCountChange }) {
     onlyAvailable,
     clearFilters,
     setIsBookFormOpen,
-    setBookToEdit
+    setBookToEdit,
+    viewMode: contextViewMode,
+    setViewMode: setContextViewMode
   } = useApp();
 
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+  const [localViewMode, setLocalViewMode] = useState('grid');
+  const viewMode = contextViewMode || localViewMode;
+  const setViewMode = setContextViewMode || setLocalViewMode;
 
   // Filtragem e Ordenação Reativa
   const filteredBooks = useMemo(() => {
@@ -98,7 +103,15 @@ export default function BookGrid({ onFilterCountChange }) {
       {/* Controles de Visualização */}
       <div className="flex items-center justify-between mb-4">
         <div className="text-xs sm:text-sm font-semibold text-slate-500">
-          <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">Na comunidade <span className="ml-1 text-sm font-medium text-slate-500">{filteredBooks.length}</span></h2>
+          <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+            Na comunidade <span className="ml-1 text-sm font-medium text-slate-500">{filteredBooks.length}</span>
+            {selectedLocation !== 'all' && (
+              <span className="ml-2 text-xs font-bold text-brand-700 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-full inline-flex items-center gap-1">
+                <MapPin className="w-3 h-3" />
+                {selectedLocation.split('-')[1]?.trim() || selectedLocation}
+              </span>
+            )}
+          </h2>
         </div>
 
         <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
@@ -124,11 +137,56 @@ export default function BookGrid({ onFilterCountChange }) {
           >
             <List className="w-4 h-4" />
           </button>
+          <button
+            aria-label="Visualização em mapa"
+            aria-pressed={viewMode === 'map'}
+            onClick={() => setViewMode('map')}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
+              viewMode === 'map' ? 'bg-white text-brand-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+            }`}
+            title="Visualização no Mapa de Distâncias"
+          >
+            <MapPin className="w-4 h-4 text-brand-600" />
+            <span className="text-xs font-bold hidden sm:inline">Mapa</span>
+          </button>
         </div>
       </div>
 
-      {/* Grid de Livros, Loading State ou Empty State */}
-      {isDataLoading ? (
+      {/* Visualização em Mapa */}
+      {viewMode === 'map' ? (
+        <div className="space-y-6">
+          <LocationsMap />
+
+          {/* Livros Filtrados Abaixo do Mapa */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-base font-extrabold text-slate-900">
+                Livros correspondentes aos filtros ({filteredBooks.length})
+              </h3>
+            </div>
+
+            {filteredBooks.length > 0 ? (
+              <div className="catalog-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+                {filteredBooks.map((book) => (
+                  <BookCard key={book.id} book={book} viewMode="grid" />
+                ))}
+              </div>
+            ) : (
+              <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center max-w-lg mx-auto">
+                <p className="text-sm text-slate-500">
+                  Nenhum livro no raio de {maxDistance} km com os filtros atuais.
+                </p>
+                <button
+                  onClick={clearFilters}
+                  className="mt-3 text-xs font-bold text-brand-600 hover:underline"
+                >
+                  Limpar filtros
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : isDataLoading ? (
         viewMode === 'grid' ? (
           <div className="catalog-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 animate-pulse">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (

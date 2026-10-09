@@ -1,6 +1,7 @@
 import React from 'react';
 import { MapPin, Star, ArrowUpRight, Pencil, ArrowRightLeft } from 'lucide-react';
 import { CONDITIONS } from '../data/constants';
+import { formatDistanceWithLabel } from '../utils/geo';
 import { useApp } from '../context/AppContext';
 import BookCover from './BookCover';
 import relerSimbolo from '../assets/REler-simbolo.svg';
