@@ -87,7 +87,7 @@ describe('GET /auth/me', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
-      user: { ...verifiedUser, credits: 1 },
+      user: { ...verifiedUser, credits: 1, admin: false, moderator: false },
     });
   });
 

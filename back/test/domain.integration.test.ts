@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createUserRepository } from '../src/auth/user-repository.js';
 import { createBookRepository } from '../src/books/repository.js';
 import { createSwapRepository } from '../src/swaps/repository.js';
+import { createAdminRepository } from '../src/admin/repository.js';
 import type { BookInput } from '../src/books/types.js';
 
 const baseBook: BookInput = {
@@ -167,13 +168,42 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('troca e doação em trans
     await schedule(f);
     const [aCode, bCode] = await Promise.all([swaps.token(f.a, f.swap.id), swaps.token(f.b, f.swap.id)]);
     await swaps.confirm(f.a, f.swap.id, bCode.code);
-    await swaps.incident(f.b, f.swap.id, 'Entrega divergente');
+    await swaps.incident(f.b, f.swap.id, 'Entrega divergente', 'finalizacao');
+    const adminPage = await createAdminRepository(db).incidents();
+    expect(adminPage.items.find(item => item.id === f.swap.id)).toMatchObject({
+      reason: 'Entrega divergente', source: 'finalizacao', openedBy: f.b, participants: [f.a, f.b],
+    });
     await expect(swaps.confirm(f.b, f.swap.id, aCode.code)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     expect((await profile(f.a)).heldCredits).toBe(1);
     await swaps.resolve('moderator', f.swap.id, 'cancel', 'Cancelamento acordado presencialmente');
     expect(await profile(f.a)).toMatchObject({ credits: 1, heldCredits: 0 });
     expect((await db.collection('books').doc(f.requested.id).get()).get('status')).toBe('disponivel');
     expect((await db.collection('swaps').doc(f.swap.id).collection('resolutions').get()).size).toBe(1);
+  });
+  it('denúncia na conversa antes do aceite fica visível ao admin e pode ser retomada', async () => {
+    const f = await fixture();
+    await expect(swaps.incident(f.c, f.swap.id, 'Denúncia de terceiro', 'conversa')).rejects.toMatchObject({ code: 'SWAP_NOT_FOUND' });
+    const reported = await swaps.incident(f.a, f.swap.id, 'Mensagens ofensivas na conversa', 'conversa');
+    expect(reported).toMatchObject({ status: 'em_disputa', incident: { reason: 'Mensagens ofensivas na conversa', source: 'conversa', openedBy: f.a } });
+    await expect(swaps.accept(f.b, f.swap.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await swaps.incident(f.a, f.swap.id, 'Mensagens ofensivas na conversa', 'conversa');
+    expect((await db.collection('swaps').doc(f.swap.id).collection('incidents').get()).size).toBe(1);
+    expect((await createAdminRepository(db).incidents()).items.find(item => item.id === f.swap.id)).toMatchObject({
+      source: 'conversa', reason: 'Mensagens ofensivas na conversa', openedBy: f.a,
+    });
+    await swaps.resolve('admin', f.swap.id, 'resume', 'Análise concluída com os participantes');
+    expect((await swaps.get(f.a, f.swap.id)).status).toBe('pendente');
+    expect((await createAdminRepository(db).incidents()).items.find(item => item.id === f.swap.id)).toBeUndefined();
+    await swaps.accept(f.b, f.swap.id);
+  });
+  it('cancelar denúncia em doação pendente libera a reserva de crédito apenas uma vez', async () => {
+    const f = await fixture('doacao');
+    await swaps.incident(f.b, f.swap.id, 'Problema relatado na conversa', 'conversa');
+    await swaps.resolve('admin', f.swap.id, 'cancel', 'Cancelamento após análise');
+    expect(await profile(f.a)).toMatchObject({ credits: 1, heldCredits: 0 });
+    expect((await db.collection('books').doc(f.requested.id).get()).get('status')).toBe('disponivel');
+    await expect(swaps.resolve('admin', f.swap.id, 'cancel', 'Cancelamento após análise')).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    expect((await profile(f.a)).heldCredits).toBe(0);
   });
   it('avaliações são independentes, legítimas e idempotentes', async () => {
     const f = await fixture();

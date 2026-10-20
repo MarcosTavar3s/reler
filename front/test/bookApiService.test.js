@@ -63,3 +63,13 @@ test('Cancelamento não deixa resultados antigos aparecerem', async t => {
 test('Categorias não são inventadas para dados sem assunto', () => {
   assert.equal(inferCategory([]), ''); assert.equal(inferCategory(['Comics & Graphic Novels']), 'HQ & Graphic Novels');
 });
+
+test('Importação reconhece os novos gêneros e prioriza assuntos específicos', () => {
+  assert.equal(inferCategory(['Fiction / Romance']), 'Romance');
+  assert.equal(inferCategory(['Fiction / Historical']), 'Ficção Histórica');
+  assert.equal(inferCategory(['Historical fiction']), 'Ficção Histórica');
+  assert.equal(inferCategory(['Comics & Graphic Novels / Manga']), 'Mangás & Manhwas');
+  assert.equal(inferCategory(['Poetry']), 'Poesia');
+  assert.equal(inferCategory(['Mathematics']), 'Matemática');
+  assert.equal(inferCategory(['Psychology']), 'Psicologia');
+});

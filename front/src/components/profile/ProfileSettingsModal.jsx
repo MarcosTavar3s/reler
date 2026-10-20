@@ -23,6 +23,8 @@ import { useAuth } from '../../context/AuthContext';
 import { MEETING_POINTS, CATEGORIES } from '../../data/constants';
 import { uploadAvatar, validateAvatarImage } from '../../services/avatarUpload';
 import relerSimbolo from '../../assets/REler-simbolo.svg';
+import CategorySearch from '../CategorySearch';
+import { filterCategories } from '../../utils/categories';
 
 export default function ProfileSettingsModal() {
   const { user, isProfileModalOpen, setIsProfileModalOpen, updateProfileInfo } = useApp();
@@ -41,6 +43,8 @@ export default function ProfileSettingsModal() {
   const [preferredLocation, setPreferredLocation] = useState('');
   const [phone, setPhone] = useState('');
   const [favoriteGenres, setFavoriteGenres] = useState([]);
+  const [categoryQuery, setCategoryQuery] = useState('');
+  const matchingCategories = filterCategories(CATEGORIES.filter((category) => category !== 'Todos'), categoryQuery);
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState(null);
   const [avatarError, setAvatarError] = useState('');
@@ -57,6 +61,7 @@ export default function ProfileSettingsModal() {
       );
       setPhone(user.phone || '');
       setFavoriteGenres(user.favoriteGenres || ['Computação & TI', 'Literatura Brasileira']);
+      setCategoryQuery('');
       setAvatarFile(null);
       setAvatarPreviewUrl(null);
       setAvatarError('');
@@ -412,13 +417,16 @@ export default function ProfileSettingsModal() {
                 </p>
               </div>
 
+              <CategorySearch value={categoryQuery} onChange={setCategoryQuery} />
+              {matchingCategories.length === 0 && <p role="status" className="text-xs text-slate-500">Nenhuma categoria encontrada. Tente outro termo.</p>}
               <div className="flex flex-wrap gap-2 pt-2">
-                {CATEGORIES.filter((c) => c !== 'Todos').map((genre) => {
+                {matchingCategories.map((genre) => {
                   const isSelected = favoriteGenres.includes(genre);
                   return (
                     <button
                       key={genre}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => toggleGenre(genre)}
                       className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                         isSelected

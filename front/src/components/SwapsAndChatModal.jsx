@@ -37,7 +37,7 @@ function nextStep(swap, userId) {
 }
 function SwapDetail({ swap }) {
   const { user, acceptSwap, rejectSwap, cancelSwap, proposeMeeting, acceptMeeting,
-    reviewSwap, reportIncident, setActiveTab, refreshSwap } = useApp();
+    reviewSwap, setActiveTab, refreshSwap } = useApp();
   useEffect(() => {
     let timer;
     const stop = onSnapshot(doc(db, 'swaps', swap.id), () => {
@@ -51,8 +51,6 @@ function SwapDetail({ swap }) {
   const [meetingPoint, setMeetingPoint] = useState(swap.meetingPoint || '');
   const [rating, setRating] = useState(0);
   const [feedback, setFeedback] = useState('');
-  const [incidentOpen, setIncidentOpen] = useState(false);
-  const [reason, setReason] = useState('');
   const [formError, setFormError] = useState('');
   const run = async action => {
     if (busy) return false;
@@ -66,7 +64,6 @@ function SwapDetail({ swap }) {
   const mutable = !swap.legacy;
   const canCancel = mutable && ['pendente', 'aceita', 'agendada'].includes(swap.status);
   const canSchedule = mutable && ['aceita', 'agendada'].includes(swap.status);
-  const canReport = mutable && ['aceita', 'agendada', 'aguardando_confirmacao'].includes(swap.status);
   const [nextTitle, nextDescription] = nextStep(swap, user.id);
   return (
     <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-5">
@@ -118,7 +115,6 @@ function SwapDetail({ swap }) {
         {canSchedule && <button disabled={busy} className={!swap.meeting ? button : secondary} aria-expanded={meetingOpen} onClick={() => setMeetingOpen(!meetingOpen)}>
           {swap.meeting ? 'Propor outro encontro' : 'Combinar encontro'}
         </button>}
-        {canReport && <button disabled={busy} className={secondary} onClick={() => setIncidentOpen(!incidentOpen)}>Relatar problema</button>}
       </div>
       {swap.meeting ? <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
         <h3 className="text-sm font-bold text-slate-900">Seu encontro</h3><p className="text-sm flex items-center gap-2"><Calendar className="w-4 h-4" />{date(swap.meeting.scheduledAt, swap.meeting.timeZone)} ({swap.meeting.timeZone})</p>
@@ -147,18 +143,9 @@ function SwapDetail({ swap }) {
         {formError && <p role="alert" className="text-sm text-rose-700">{formError}</p>}
         <button disabled={busy} className={button}>Propor encontro</button>
       </form>}
-      {incidentOpen && canReport && <form className="p-4 space-y-3 rounded-xl border border-rose-200 bg-rose-50" onSubmit={e => {
-        e.preventDefault(); run(async () => { const ok = await reportIncident(swap.id, reason); if (ok) setIncidentOpen(false); return ok; });
-      }}>
-        <label className="block text-sm font-semibold">Descreva o problema
-          <textarea required minLength={5} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} rows={3} className="block mt-2 w-full p-3 border rounded-xl bg-white" />
-        </label>
-        <p className="text-xs text-slate-600">O registro suspende a conclusão e mantém os livros reservados até análise de um administrador.</p>
-        <button disabled={busy} className={button}>Registrar problema</button>
-      </form>}
       {swap.incident && <div className="p-4 rounded-xl bg-amber-50 text-amber-900 text-sm">
-        <strong>Conclusão suspensa para análise.</strong><p className="mt-1 whitespace-pre-wrap">{swap.incident.reason}</p>
-        <p className="mt-2 text-xs">Vocês podem continuar conversando; livros permanecem reservados.</p>
+        <strong>Denúncia enviada ao administrador. Pedido suspenso para análise.</strong><p className="mt-1 whitespace-pre-wrap break-words">{swap.incident.reason}</p>
+        <p className="mt-2 text-xs">Vocês podem continuar conversando; as reservas existentes são mantidas.</p>
       </div>}
       {mutable && ['agendada', 'aguardando_confirmacao'].includes(swap.status) && <SwapDelivery swap={swap} busy={busy} run={run} />}
       {swap.status === 'concluida' && <div className="rounded-xl bg-brand-50 border border-brand-100 p-4 space-y-3">

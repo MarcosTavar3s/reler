@@ -13,6 +13,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/seed.ts",
+    "admin:create": "tsx src/create-admin.ts",
     "migrate:swaps": "tsx src/migrate-swaps.ts"
   },
   "dependencies": {

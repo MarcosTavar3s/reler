@@ -338,15 +338,15 @@ export function createSwapRepository(firestore: Firestore, options: { proposalTt
       });
       return get(uid, id);
     },
-    async incident(uid, id, reason) {
+    async incident(uid, id, reason, source = 'troca') {
       await firestore.runTransaction(async tx => {
         const doc = await participant(tx, uid, id);
         requireModern(doc);
         if (doc.get('status') === 'em_disputa') return;
-        requireState(doc, ['aceita', 'agendada', 'aguardando_confirmacao']);
-        const incident = { reason, openedBy: uid, openedAt: now() };
+        requireState(doc, ['pendente', 'aceita', 'agendada', 'aguardando_confirmacao']);
+        const incident = { reason, openedBy: uid, openedAt: now(), source };
         tx.set(doc.ref.collection('incidents').doc(randomUUID()), incident);
-        transition(tx, doc, { status: 'em_disputa', incident, statusBeforeDispute: doc.get('status') }, 'Problema relatado. A conclusão está suspensa para análise.', uid);
+        transition(tx, doc, { status: 'em_disputa', incident, statusBeforeDispute: doc.get('status') }, 'Denúncia registrada para análise do administrador. O pedido está suspenso.', uid);
       });
       return get(uid, id);
     },

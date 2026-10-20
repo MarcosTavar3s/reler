@@ -297,8 +297,8 @@ export function AppProvider({ children }) {
     runSwapAction(() => api.confirmReceipt(swapId, code), 'Recebimento registrado.', 'success');
   const reviewSwap = (swapId, rating, feedback) =>
     runSwapAction(() => api.reviewSwap(swapId, rating, feedback), 'Avaliação registrada.', 'success');
-  const reportIncident = (swapId, reason) =>
-    runSwapAction(() => api.reportIncident(swapId, reason), 'Problema registrado. A conclusão foi suspensa.', 'info');
+  const reportIncident = (swapId, reason, source = 'troca') =>
+    runSwapAction(() => api.reportIncident(swapId, reason, source), 'Denúncia enviada ao administrador. O pedido foi suspenso para análise.', 'info');
 
 
   const sendMessageInSwap = async (swapId, text, messageId) => {

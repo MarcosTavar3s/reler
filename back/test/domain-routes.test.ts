@@ -3,6 +3,8 @@ import { buildApp } from '../src/app.js';
 import { AppError } from '../src/errors.js';
 import type { AuthenticatedUser } from '../src/auth/types.js';
 import type { BookService } from '../src/books/types.js';
+import { BOOK_CATEGORIES } from '../src/books/types.js';
+import { readFile } from 'node:fs/promises';
 import type { SwapService } from '../src/swaps/types.js';
 
 const verifiedUser: AuthenticatedUser = {
@@ -64,6 +66,22 @@ describe('POST /books', () => {
     year: '2019',
     pages: '',
   };
+
+  it('aceita no cadastro e na edição todas as categorias oferecidas na interface', async () => {
+    const constants = await readFile(new URL('../../front/src/data/constants.js', import.meta.url), 'utf8');
+    const categoryList = constants.match(/export const CATEGORIES = \[([\s\S]*?)\];/)?.[1] ?? '';
+    const categories = [...categoryList.matchAll(/'([^']+)'/g)].map((match) => match[1]).filter((category) => category !== 'Todos');
+    expect(categories).toEqual([...BOOK_CATEGORIES]);
+    const create = vi.fn(async (_uid: string, input) => ({ id: 'b1', ...input }));
+    const update = vi.fn(async (_uid: string, _id: string, input) => ({ id: 'b1', ...input }));
+    const app = createApp({ books: { create, update } });
+    for (const category of categories) {
+      const created = await app.inject({ method: 'POST', url: '/books', headers: auth, payload: { ...payload, category } });
+      expect(created.statusCode, category).toBe(201);
+      const updated = await app.inject({ method: 'PATCH', url: '/books/b1', headers: auth, payload: { category } });
+      expect(updated.statusCode, category).toBe(200);
+    }
+  });
 
   it('usa o uid do token, ignora campos de propriedade e normaliza o corpo', async () => {
     const create = vi.fn(async (_uid: string, input) => ({ id: 'b1', ...input }));
@@ -130,6 +148,27 @@ describe('erros de domínio', () => {
 
 
 describe('contratos de troca e doação', () => {
+  it('registra denúncia com origem e autor autenticado, inclusive de clientes antigos', async () => {
+    const incident = vi.fn(async () => ({ id: 'abc', status: 'em_disputa' }));
+    const app = createApp({ swaps: { incident } as Partial<SwapService> });
+    for (const source of ['conversa', 'finalizacao', undefined]) {
+      const response = await app.inject({ method: 'POST', url: '/swaps/abc/incidents', headers: auth,
+        payload: { reason: '  Comportamento inadequado na troca  ', source, openedBy: 'forjado' } });
+      expect(response.statusCode).toBe(200);
+      expect(incident).toHaveBeenLastCalledWith(verifiedUser.uid, 'abc', 'Comportamento inadequado na troca', source ?? 'troca');
+    }
+  });
+  it('valida denúncia e exige autenticação e e-mail verificado', async () => {
+    const incident = vi.fn();
+    const app = createApp({ swaps: { incident } });
+    for (const payload of [{ reason: '    ' }, { reason: 'x'.repeat(1001) }, { reason: 'Motivo válido', source: 'invalida' }]) {
+      expect((await app.inject({ method: 'POST', url: '/swaps/abc/incidents', headers: auth, payload })).statusCode).toBe(400);
+    }
+    expect((await app.inject({ method: 'POST', url: '/swaps/abc/incidents', payload: { reason: 'Motivo válido' } })).statusCode).toBe(401);
+    const unverified = createApp({ user: { ...verifiedUser, emailVerified: false }, swaps: { incident } });
+    expect((await unverified.inject({ method: 'POST', url: '/swaps/abc/incidents', headers: auth, payload: { reason: 'Motivo válido' } })).statusCode).toBe(403);
+    expect(incident).not.toHaveBeenCalled();
+  });
   it('retira o endpoint de conclusão unilateral', async () => {
     const app = createApp({ swaps: {} });
     const response = await app.inject({ method: 'POST', url: '/swaps/abc/complete', headers: auth, payload: {} });

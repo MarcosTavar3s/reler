@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { Search, SlidersHorizontal, X, Check, BookOpen, MapPin, Monitor, Ruler, Feather, Rocket, Users, HeartPulse, Briefcase, PanelsTopLeft, Languages } from 'lucide-react';
 import { CATEGORIES, CONDITIONS, MEETING_POINTS } from '../data/constants';
 import { useApp } from '../context/AppContext';
+import CategorySearch from './CategorySearch';
+import { filterCategories } from '../utils/categories';
 
-const categoryLabels = { 'Computação & TI': 'Tecnologia', 'Engenharia & Exatas': 'Exatas', 'Literatura Brasileira': 'Literatura', 'Ficção Científica & Fantasia': 'Ficção & fantasia', 'Ciências Humanas & Sociais': 'Humanidades', 'Medicina & Saúde': 'Saúde', 'Negócios & Economia': 'Negócios', 'HQ & Graphic Novels': 'HQs', 'Idiomas & Linguística': 'Idiomas' };
 const categoryIcons = { 'Computação & TI': Monitor, 'Engenharia & Exatas': Ruler, 'Literatura Brasileira': Feather, 'Ficção Científica & Fantasia': Rocket, 'Ciências Humanas & Sociais': Users, 'Medicina & Saúde': HeartPulse, 'Negócios & Economia': Briefcase, 'HQ & Graphic Novels': PanelsTopLeft, 'Idiomas & Linguística': Languages };
 function CategoryIcon({ category, ...props }) { const Icon = categoryIcons[category] || BookOpen; return <Icon {...props} />; }
 
@@ -30,6 +31,13 @@ export default function SearchBarAndFilters() {
   } = useApp();
 
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const [categoryQuery, setCategoryQuery] = useState('');
+  const [isCategoriesExpanded, setIsCategoriesExpanded] = useState(false);
+  const matchingCategories = filterCategories(CATEGORIES.filter((category) => category !== 'Todos'), categoryQuery);
+  const visibleCategories = ['Todos', ...new Set([
+    ...(selectedCategory !== 'Todos' ? [selectedCategory] : []),
+    ...matchingCategories,
+  ])];
 
   // Calcula a contagem de livros por categoria
   const getCategoryCount = (category) => {
@@ -110,10 +118,18 @@ export default function SearchBarAndFilters() {
         </button>
       </div>
 
-      {/* Carrossel de Categorias / Gêneros com Contadores */}
+      {/* Busca e seleção de categorias */}
       <div className="mt-3 sm:mt-4">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          {CATEGORIES.map((category) => {
+        <div className="flex flex-wrap items-end gap-3 mb-3">
+          <div className="w-full sm:w-80">
+            <CategorySearch value={categoryQuery} onChange={setCategoryQuery} />
+          </div>
+          <button type="button" aria-expanded={isCategoriesExpanded} aria-controls="category-options" onClick={() => { setIsCategoriesExpanded(!isCategoriesExpanded); setCategoryQuery(''); }} className="py-2.5 text-xs font-semibold text-brand-700 hover:text-brand-900 cursor-pointer">
+            {isCategoriesExpanded ? 'Recolher categorias' : `Ver todas as ${CATEGORIES.length - 1} categorias`}
+          </button>
+        </div>
+        <div id="category-options" role="group" aria-label="Categorias de livros" className={`flex gap-2 pb-1 ${isCategoriesExpanded || categoryQuery.trim() ? 'flex-wrap max-h-64 overflow-y-auto' : 'items-center overflow-x-auto no-scrollbar'}`}>
+          {visibleCategories.map((category) => {
             const count = getCategoryCount(category);
             const isSelected = selectedCategory === category;
             return (
@@ -121,13 +137,13 @@ export default function SearchBarAndFilters() {
                 key={category}
                 aria-pressed={isSelected}
                 onClick={() => setSelectedCategory(category)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer ${
+                className={`flex items-center gap-1.5 max-w-full px-3.5 py-2 rounded-full text-left text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer ${
                   isSelected
                     ? 'bg-brand-600 text-white shadow-md shadow-brand-100'
                     : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
                 }`}
               >
-                <CategoryIcon category={category} className="h-4 w-4" aria-hidden="true" /><span>{categoryLabels[category] || category}</span>
+                <CategoryIcon category={category} className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{category}</span>
                 <span
                   className={`hidden sm:inline text-[11px] px-1.5 py-0.2 rounded-full ${
                     isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
@@ -139,9 +155,10 @@ export default function SearchBarAndFilters() {
             );
           })}
         </div>
+        {categoryQuery.trim() && <p role="status" className="mt-2 text-xs text-slate-500">{matchingCategories.length ? `${matchingCategories.length} ${matchingCategories.length === 1 ? 'categoria encontrada' : 'categorias encontradas'}.` : 'Nenhuma categoria encontrada. Tente outro termo.'}</p>}
       </div>
 
-      {hasActiveFilters && <button onClick={clearFilters} className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-800"><X size={14} aria-hidden="true" />Limpar filtros</button>}
+      {hasActiveFilters && <button onClick={() => { clearFilters(); setCategoryQuery(''); }} className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-800"><X size={14} aria-hidden="true" />Limpar filtros</button>}
 
       {/* Painel Expansível de Filtros Avançados (RF03) */}
       {isAdvancedOpen && (

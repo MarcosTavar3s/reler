@@ -58,5 +58,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Firestore Rules: privacid
     await assertSucceeds(getDoc(doc(client('b'), 'books/paused')));
     await assertFails(getDoc(doc(client('a'), 'books/paused')));
   });
+  it('bloqueio impede leituras mesmo quando o token antigo continua válido', async () => {
+    await env.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'users/blocked'), { disabled: true, credits: 2 });
+      await setDoc(doc(db, 'swaps/blocked-swap'), { participants: ['blocked', 'b'] });
+      await setDoc(doc(db, 'swaps/blocked-swap/messages/m1'), { text: 'privado' });
+    });
+    const blocked = client('blocked');
+    await assertFails(getDoc(doc(blocked, 'users/blocked')));
+    await assertFails(getDoc(doc(blocked, 'books/public')));
+    await assertFails(getDoc(doc(blocked, 'swaps/blocked-swap')));
+    await assertFails(getDoc(doc(blocked, 'swaps/blocked-swap/messages/m1')));
+    await assertFails(updateDoc(doc(client('a'), 'users/a'), { disabled: false }));
+  });
 });
 

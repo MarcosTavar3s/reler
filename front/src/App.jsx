@@ -15,9 +15,10 @@ import ProfileSettingsModal from './components/profile/ProfileSettingsModal';
 import ToastNotification from './components/ToastNotification';
 import { BookOpen } from 'lucide-react';
 import DiscoveryHero from './components/DiscoveryHero';
+import AdminDashboard from './components/AdminDashboard';
 
 function MainLayout() {
-  const { activeTab, isBookFormOpen, selectedBookForDetail, selectedBookForSwap, isHowItWorksOpen, isProfileModalOpen } = useApp();
+  const { user, activeTab, isBookFormOpen, selectedBookForDetail, selectedBookForSwap, isHowItWorksOpen, isProfileModalOpen } = useApp();
   const modalOpen = Boolean(isBookFormOpen || selectedBookForDetail || selectedBookForSwap || isHowItWorksOpen || isProfileModalOpen);
   useEffect(() => {
     if (!modalOpen) return;
@@ -55,6 +56,7 @@ function MainLayout() {
 
         {/* Aba 3: Trocas & Chat de Agendamento (RF04, RF05, RF06) */}
         {activeTab === 'swaps' && <SwapsAndChat />}
+        {activeTab === 'admin' && (user.isAdmin ? <AdminDashboard /> : <p role="alert" className="p-6 text-slate-600">Acesso exclusivo para administradores.</p>)}
 
       </main>
 

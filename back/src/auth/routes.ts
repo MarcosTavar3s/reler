@@ -67,7 +67,7 @@ export function registerAuthRoutes(
       }
 
       const profile = await dependencies.ensureProfile(user);
-      return reply.send({ user: profile });
+      return reply.send({ user: { ...(profile as UserProfile), admin: user.admin === true, moderator: user.admin === true || user.moderator === true } });
     },
   );
 
@@ -119,7 +119,7 @@ export function registerAuthRoutes(
 
       if (dependencies.updateProfile) {
         const updatedProfile = await dependencies.updateProfile(user.uid, parseResult.data as Partial<UserProfile>);
-        return reply.send({ user: updatedProfile });
+        return reply.send({ user: { ...(updatedProfile as UserProfile), admin: user.admin === true, moderator: user.admin === true || user.moderator === true } });
       }
 
       return reply.code(501).send({

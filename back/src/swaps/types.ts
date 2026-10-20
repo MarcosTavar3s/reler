@@ -1,5 +1,6 @@
 export type SwapStatus = 'pendente' | 'aceita' | 'agendada' | 'aguardando_confirmacao'
   | 'concluida' | 'recusada' | 'cancelada' | 'expirada' | 'em_disputa';
+export type IncidentSource = 'conversa' | 'finalizacao' | 'troca';
 export interface SwapBookSummary { id: string; title: string; author: string; coverUrl: string }
 export interface SwapMessage {
   id: string; senderId: string; senderName: string; text: string; timestamp: string; kind?: 'text' | 'system';
@@ -17,7 +18,7 @@ export interface SwapView {
   meetingPoint: string; scheduledDate: string | null; meeting: SwapMeeting | null;
   messages: SwapMessage[]; version: number; legacy: boolean;
   confirmedBy: string[]; myReview: SwapReview | null; unread: boolean;
-  incident: { reason: string; openedBy: string; openedAt: string } | null;
+  incident: { reason: string; openedBy: string; openedAt: string; source?: IncidentSource } | null;
   completedAt: string | null; createdAt: string;
 }
 export interface ProposeSwapInput {
@@ -36,7 +37,7 @@ export interface SwapService {
   token(uid: string, swapId: string): Promise<{ code: string; expiresAt: string }>;
   confirm(uid: string, swapId: string, code: string): Promise<SwapView>;
   review(uid: string, swapId: string, rating: number, feedback: string): Promise<SwapView>;
-  incident(uid: string, swapId: string, reason: string): Promise<SwapView>;
+  incident(uid: string, swapId: string, reason: string, source?: IncidentSource): Promise<SwapView>;
   resolve(moderatorId: string, swapId: string, action: 'resume' | 'cancel', reason: string): Promise<void>;
   sendMessage(uid: string, swapId: string, text: string, messageId?: string): Promise<SwapMessage>;
   messages(uid: string, swapId: string, cursor?: string): Promise<MessagePage>;

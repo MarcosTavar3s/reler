@@ -7,8 +7,11 @@ import type { BookService } from './books/types.js';
 import { AppError } from './errors.js';
 import { registerSwapRoutes } from './swaps/routes.js';
 import type { SwapService } from './swaps/types.js';
+import type { AdminService } from './admin/types.js';
+import { registerAdminRoutes } from './admin/routes.js';
 
 export interface DomainServices {
+  admin?: AdminService;
   books?: BookService;
   swaps?: SwapService;
 }
@@ -47,6 +50,7 @@ export function buildApp(
 
   app.get('/health', async () => ({ status: 'ok' }));
   registerAuthRoutes(app, authDependencies, storageBucket);
+  if (services.admin) registerAdminRoutes(app, services.admin, authDependencies.verifyIdToken);
   if (services.books) registerBookRoutes(app, services.books, authDependencies.verifyIdToken);
   if (services.swaps) registerSwapRoutes(app, services.swaps, authDependencies.verifyIdToken);
 

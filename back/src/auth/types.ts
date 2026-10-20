@@ -1,4 +1,6 @@
 export interface AuthenticatedUser {
+  disabled?: boolean;
+  admin?: boolean;
   moderator?: boolean;
   uid: string;
   email: string | null;

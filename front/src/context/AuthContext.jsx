@@ -75,6 +75,7 @@ export function AuthProvider({ children }) {
     preferredLocation:
       profileData?.preferredLocation || 'UFRN - Biblioteca Central Zila Mamede (BCZM)',
     role: profileData?.role || 'Membro Universitário • UFRN',
+    isAdmin: profileData?.admin === true,
     bio: profileData?.bio || '',
     phone: profileData?.phone || '',
     favoriteGenres: profileData?.favoriteGenres || [],
@@ -109,6 +110,11 @@ export function AuthProvider({ children }) {
 
     // Chama o backend Fastify para validar token e sincronizar créditos/perfil
     const backendRes = await fetchUserProfile(currentToken);
+    if (backendRes.error?.code === 'ACCOUNT_DISABLED') {
+      await signOut(auth);
+      setAuthError(backendRes.error.message);
+      throw Object.assign(new Error(backendRes.error.message), { code: 'auth/user-disabled' });
+    }
 
     const profileData = backendRes.success ? backendRes.user : null;
     if (profileData) {
@@ -128,6 +134,11 @@ export function AuthProvider({ children }) {
 
     const token = await currentFbUser.getIdToken(false);
     const backendRes = await fetchUserProfile(token);
+    if (backendRes.error?.code === 'ACCOUNT_DISABLED') {
+      await signOut(auth);
+      setAuthError(backendRes.error.message);
+      return null;
+    }
     if (!backendRes.success) return null;
 
     setBackendProfile(backendRes.user);
@@ -137,6 +148,15 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Monitora alterações de estado de autenticação do Firebase
+  useEffect(() => {
+    const blocked = async () => {
+      await signOut(auth);
+      setAuthError('Sua conta foi bloqueada por um administrador.');
+    };
+    window.addEventListener('reler:account-disabled', blocked);
+    return () => window.removeEventListener('reler:account-disabled', blocked);
+  }, []);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentFbUser) => {
       setLoading(true);

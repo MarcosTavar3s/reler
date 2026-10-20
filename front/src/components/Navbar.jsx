@@ -12,7 +12,8 @@ import {
   ChevronDown,
   LogOut,
   CheckCircle2,
-  UserCog
+  UserCog,
+  ShieldCheck
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -259,6 +260,12 @@ export default function Navbar() {
                   </div>
 
                   <div className="pt-2 space-y-1">
+                    {user.isAdmin && (
+                      <button onClick={() => navigate('admin')} aria-current={activeTab === 'admin' ? 'page' : undefined}
+                        className="w-full py-2 px-3 text-left text-xs font-bold text-brand-700 hover:bg-brand-50 rounded-xl flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4" /><span>Painel administrativo</span>
+                      </button>
+                    )}
                     <button
                       onClick={() => {
                         setShowProfileMenu(false);

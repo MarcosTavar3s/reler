@@ -12,10 +12,11 @@ import {
   Zap,
   ExternalLink
 } from 'lucide-react';
-import { CATEGORIES, CONDITIONS, MEETING_POINTS } from '../data/constants';
+import { CONDITIONS } from '../data/constants';
 import { searchBookByQuery, getBookDetails, getPopularPresets } from '../services/bookApiService';
 import BookCover from './BookCover';
 import { useApp } from '../context/AppContext';
+import BookCategoryAndLocationFields from './BookCategoryAndLocationFields';
 
 export default function BookFormModal() {
   const { 
@@ -398,44 +399,12 @@ export default function BookFormModal() {
               </select>
             </label>
             {/* Linha 2: Categoria & Ponto de Encontro */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Gênero / Categoria *
-                </label>
-                <select
-                  required
-                  aria-label="Gênero ou categoria"
-                  value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden cursor-pointer"
-                >
-                  <option value="">Selecione uma categoria</option>
-                  {CATEGORIES.filter((c) => c !== 'Todos').map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Ponto de Encontro Preferencial *
-                </label>
-                <select
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-hidden cursor-pointer"
-                >
-                  {MEETING_POINTS.map((pt) => (
-                    <option key={pt} value={pt}>
-                      {pt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            <BookCategoryAndLocationFields
+              category={formData.category}
+              location={formData.location}
+              onCategoryChange={(category) => setFormData((previous) => ({ ...previous, category }))}
+              onLocationChange={(location) => setFormData((previous) => ({ ...previous, location }))}
+            />
 
             {/* Linha 3: Estado de Conservação (RF02 - Cards Visuais) */}
             <div>

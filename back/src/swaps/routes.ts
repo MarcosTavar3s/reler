@@ -88,13 +88,14 @@ export function registerSwapRoutes(app: FastifyInstance, service: SwapService, v
     return { swap: await service.review(r.authUser!.uid, p.data.id, b.data.rating, b.data.feedback) };
   });
   app.post('/swaps/:id/incidents', { preHandler }, async (r, reply) => {
-    const p = idParamSchema.safeParse(r.params); const b = reasonSchema.safeParse(r.body);
+    const p = idParamSchema.safeParse(r.params);
+    const b = reasonSchema.extend({ source: z.enum(['conversa', 'finalizacao', 'troca']).default('troca') }).safeParse(r.body);
     if (!p.success) return reply.code(400).send(invalidPayload(p.error));
     if (!b.success) return reply.code(400).send(invalidPayload(b.error));
-    return { swap: await service.incident(r.authUser!.uid, p.data.id, b.data.reason) };
+    return { swap: await service.incident(r.authUser!.uid, p.data.id, b.data.reason, b.data.source) };
   });
   app.post('/swaps/:id/incidents/resolve', { preHandler }, async (r, reply) => {
-    if (!r.authUser!.moderator) throw new AppError(403, 'FORBIDDEN', 'Apenas moderadores podem resolver incidentes.');
+    if (!r.authUser!.moderator && !r.authUser!.admin) throw new AppError(403, 'FORBIDDEN', 'Apenas moderadores podem resolver incidentes.');
     const p = idParamSchema.safeParse(r.params);
     const b = reasonSchema.extend({ action: z.enum(['resume', 'cancel']) }).safeParse(r.body);
     if (!p.success) return reply.code(400).send(invalidPayload(p.error));

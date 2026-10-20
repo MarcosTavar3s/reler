@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import CreditExplanation from './CreditExplanation';
 
 const descriptions = { hold: 'Crédito reservado para receber doação', release: 'Reserva liberada',
-  received: 'Livro recebido por doação', donated: 'Livro doado', migration: 'Estorno de crédito do fluxo anterior' };
+  received: 'Livro recebido por doação', donated: 'Livro doado', migration: 'Estorno de crédito do fluxo anterior', admin_adjustment: 'Ajuste de créditos pelo administrador' };
 export default function SwapInbox() {
   const { user, openConversation } = useApp();
   const [alerts, setAlerts] = useState([]);
@@ -66,7 +66,7 @@ export default function SwapInbox() {
         <ul className="mt-3 text-sm space-y-3 max-h-64 overflow-y-auto">
           {!ledger.length && <li className="text-slate-500 py-2">Suas reservas e doações aparecerão aqui.</li>}
           {ledger.map(entry => <li key={entry.id} className="flex justify-between border-t border-slate-100 pt-3 gap-3">
-            <span className="text-slate-700">{descriptions[entry.event] || entry.event}<time className="block text-xs text-slate-500 mt-1">{new Date(entry.createdAt).toLocaleString('pt-BR')}</time></span>
+            <span className="text-slate-700">{descriptions[entry.event] || entry.event}{entry.event === 'admin_adjustment' && <span className="block mt-1 text-xs text-slate-500 break-words">{entry.reason}</span>}<time className="block text-xs text-slate-500 mt-1">{new Date(entry.createdAt).toLocaleString('pt-BR')}</time></span>
             <strong className={'shrink-0 text-xs rounded-lg px-2 py-1 self-start ' + (entry.amount > 0 ? 'bg-brand-50 text-brand-800' : 'bg-slate-100 text-slate-600')}>
               {entry.event === 'hold' ? 'Reserva' : entry.event === 'release' ? 'Liberado' : (entry.amount > 0 ? '+' : '') + entry.amount}
             </strong>

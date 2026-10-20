@@ -40,6 +40,9 @@ async function request(getToken, method, path, body) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
+    if (data?.error?.code === 'ACCOUNT_DISABLED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('reler:account-disabled'));
+    }
     throw new ApiError(data?.error?.message || 'Falha ao processar a requisição.', {
       code: data?.error?.code || `HTTP_${response.status}`,
       statusCode: response.status,
@@ -53,6 +56,13 @@ export function createBackendApi(getToken) {
   const call = (method, path, body) => request(getToken, method, path, body);
 
   return {
+    adminOverview: async () => (await call('GET', '/admin/overview')).overview,
+    adminUsers: (cursor) => call('GET', '/admin/users' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),
+    adminIncidents: (cursor) => call('GET', '/admin/incidents' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),
+    adminAdjustCredits: async (uid, data) => (await call('POST', '/admin/users/' + encodeURIComponent(uid) + '/credits', data)).user,
+    adminSetAccountDisabled: async (uid, data) => (await call('POST', '/admin/users/' + encodeURIComponent(uid) + '/account', data)).user,
+    adminUserHistory: (uid, cursor) => call('GET', '/admin/users/' + encodeURIComponent(uid) + '/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),
+    resolveIncident: (id, action, reason) => call('POST', '/swaps/' + encodeURIComponent(id) + '/incidents/resolve', { action, reason }),
     listBooks: async () => (await call('GET', '/books')).books,
     createBook: async (data) => (await call('POST', '/books', data)).book,
     updateBook: async (bookId, data) => (await call('PATCH', `/books/${bookId}`, data)).book,
@@ -68,7 +78,7 @@ export function createBackendApi(getToken) {
     createDeliveryToken: (id) => call('POST', '/swaps/' + id + '/confirmation-token', {}),
     confirmReceipt: async (id, code) => (await call('POST', '/swaps/' + id + '/confirm-receipt', { code })).swap,
     reviewSwap: async (id, rating, feedback) => (await call('POST', '/swaps/' + id + '/reviews', { rating, feedback })).swap,
-    reportIncident: async (id, reason) => (await call('POST', '/swaps/' + id + '/incidents', { reason })).swap,
+    reportIncident: async (id, reason, source = 'troca') => (await call('POST', '/swaps/' + id + '/incidents', { reason, source })).swap,
     listMessages: (id, cursor) => call('GET', '/swaps/' + id + '/messages' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),
     markSwapRead: (id, timestamp) => call('POST', '/swaps/' + id + '/read', { timestamp }),
     listSwapPage: (cursor) => call('GET', '/swaps' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),

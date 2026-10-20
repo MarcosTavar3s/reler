@@ -3,6 +3,7 @@ import { collection, query, orderBy, documentId, limit, onSnapshot } from 'fireb
 import { Send, MessageCircle } from 'lucide-react';
 import { db } from '../services/firebase';
 import { useApp } from '../context/AppContext';
+import SwapReportButton from './SwapReportButton';
 
 function mergeMessages(old, next) {
   return [...new Map([...old, ...next].map(m => [m.id, m])).values()]
@@ -16,7 +17,6 @@ export default function SwapChat({ swap, draft, onDraftChange }) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const [connection, setConnection] = useState('Conectando…');
   const scroller = useRef(null);
   const nearBottom = useRef(true);
   const retry = useRef(null);
@@ -44,11 +44,9 @@ export default function SwapChat({ swap, draft, onDraftChange }) {
       snapshot => {
         const next = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
         accept(next);
-        setConnection(snapshot.metadata.fromCache ? 'Reconectando…' : 'Em tempo real');
         if (!snapshot.metadata.fromCache && fallback) { clearInterval(fallback); fallback = null; }
       }, () => {
         if (!alive) return;
-        setConnection('Atualização pela API');
         load();
         fallback = setInterval(load, 5000);
       });
@@ -103,8 +101,8 @@ export default function SwapChat({ swap, draft, onDraftChange }) {
   return (
     <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden" aria-label="Conversa da troca">
       <div className="p-4 flex flex-wrap gap-3 items-center justify-between border-b border-slate-100">
-        <div><h3 className="font-bold text-slate-900 flex items-center gap-2"><MessageCircle className="w-4 h-4 text-brand-600" />Conversa com {swap.otherUser.name}</h3><p className="text-xs text-slate-500 mt-1">Combine os detalhes e tire suas dúvidas por aqui.</p></div>
-        <span className="text-xs text-slate-500 flex items-center gap-1.5" role="status">{connection}</span>
+        <div className="min-w-0 flex-1"><h3 className="font-bold text-slate-900 flex items-center gap-2"><MessageCircle className="w-4 h-4 shrink-0 text-brand-600" />Conversa com {swap.otherUser.name}</h3><p className="text-xs text-slate-500 mt-1">Combine os detalhes e tire suas dúvidas por aqui.</p></div>
+        <SwapReportButton swap={swap} source="conversa" />
       </div>
       <div ref={scroller} onScroll={e => {
         const el = e.currentTarget;

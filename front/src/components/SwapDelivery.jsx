@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { useApp } from '../context/AppContext';
+import SwapReportButton from './SwapReportButton';
 export default function SwapDelivery({ swap, busy, run }) {
   const { user, api, confirmReceipt } = useApp();
   const [token, setToken] = useState(null);
@@ -70,6 +71,10 @@ export default function SwapDelivery({ swap, busy, run }) {
         </div>
       </div>
       {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      <div className="border-t border-brand-200 pt-4">
+        <p className="mb-3 text-sm text-brand-900">Algo deu errado? Envie uma denúncia para análise do administrador antes de finalizar.</p>
+        <SwapReportButton swap={swap} source="finalizacao" disabled={busy} run={run} />
+      </div>
     </section>
   );
 }
