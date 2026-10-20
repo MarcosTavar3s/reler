@@ -9,8 +9,6 @@ import {
   Eye, 
   CheckCircle2, 
   Clock, 
-  Leaf, 
-  Coins, 
   MapPin, 
   BookOpen, 
   AlertTriangle 
@@ -18,9 +16,13 @@ import {
 import { CONDITIONS } from '../data/constants';
 import { useApp } from '../context/AppContext';
 
+const useAppContext = useApp;
+
 export default function MyCollection() {
   const { 
     user, 
+    currentUser: contextCurrentUser,
+    swaps,
     myBooks, 
     myAvailableBooks, 
     myNegotiatingBooks, 
@@ -30,9 +32,12 @@ export default function MyCollection() {
     deleteBook, 
     toggleBookAvailability,
     setSelectedBookForDetail
-  } = useApp();
+  } = useAppContext();
 
-  const [activeFilter, setActiveFilter] = useState('all'); // 'all', 'disponivel', 'em_negociacao', 'trocado'
+  const currentUser = contextCurrentUser || user;
+  const currentUid = currentUser?.uid || currentUser?.id;
+
+  const [activeFilter, setActiveFilter] = useState('all'); // 'all', 'disponivel', 'pausado', 'em_negociacao', 'trocado'
   const [bookToDelete, setBookToDelete] = useState(null);
 
   const handleOpenAdd = () => {
@@ -41,6 +46,7 @@ export default function MyCollection() {
   };
 
   const handleOpenEdit = (book) => {
+    if (book.status === 'em_negociacao') return;
     setBookToEdit(book);
     setIsBookFormOpen(true);
   };
@@ -52,15 +58,38 @@ export default function MyCollection() {
     }
   };
 
+  const myPausedBooks = myBooks.filter((book) => book.status === 'pausado');
+
   // Filtragem dos livros da estante
   const displayedBooks = myBooks.filter((book) => {
     if (activeFilter === 'all') return true;
     return book.status === activeFilter;
   });
 
-  // Cálculo de Métricas de Economia Circular (Seções 8 e 9 do PDF)
-  const estimatedSavings = myCompletedBooks.length * 68; // média de R$ 68 por livro novo
-  const carbonAvoidedKg = (myCompletedBooks.length * 1.8).toFixed(1); // ~1.8kg CO2 por livro impresso + frete evitado
+  // Contagem de trocas concluídas na arquitetura schemaVersion: 2 (onde o livro muda de ownerId e fica pausado)
+  const completedSwapsCount = (swaps || []).filter((s) => {
+    if (s?.status !== 'concluida') return false;
+    const hasExplicitParticipantFields = Boolean(
+      s.participantIds || s.participants || s.requesterId || s.ownerId || s.proposerId || s.receiverId
+    );
+    if (!hasExplicitParticipantFields) {
+      return true;
+    }
+    return (
+      s.participantIds?.includes(currentUid) ||
+      s.participants?.includes(currentUid) ||
+      s.requesterId === currentUid ||
+      s.ownerId === currentUid ||
+      s.proposerId === currentUid ||
+      s.receiverId === currentUid
+    );
+  }).length;
+
+  const totalCompletedSwaps = Math.max(
+    completedSwapsCount,
+    myCompletedBooks.length,
+    Number(currentUser?.completedSwaps) || 0
+  );
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -91,31 +120,25 @@ export default function MyCollection() {
           </button>
         </div>
 
-        <div className="relative mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-5 lg:grid-cols-4">
-          <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-brand-100"><BookOpen className="h-3.5 w-3.5" aria-hidden="true" />Na estante</div>
-            <div className="mt-2 text-2xl font-bold text-white">{myBooks.length}</div>
-            <div className="mt-0.5 text-[11px] text-brand-200/80">livros cadastrados</div>
+        <dl className="relative mt-6 grid grid-cols-1 gap-3 border-t border-white/10 pt-5 sm:grid-cols-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border border-white/10 bg-white/[0.04] p-3.5 sm:block sm:p-4">
+            <dt className="flex items-center gap-2 text-xs font-medium text-brand-100"><BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Na estante</dt>
+            <dd className="col-start-2 row-span-2 row-start-1 text-2xl font-bold tabular-nums text-white sm:mt-2">{myBooks.length}</dd>
+            <dd className="col-start-1 row-start-2 mt-0.5 text-xs text-brand-200/80">{myPausedBooks.length} pausados/recebidos</dd>
           </div>
 
-          <div className="rounded-xl border border-emerald-300/15 bg-emerald-400/[0.06] p-3.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-100"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Disponíveis</div>
-            <div className="mt-2 text-2xl font-bold text-emerald-300">{myAvailableBooks.length}</div>
-            <div className="mt-0.5 text-[11px] text-emerald-100/70">aparecem na busca</div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border border-emerald-300/15 bg-emerald-400/[0.06] p-3.5 sm:block sm:p-4">
+            <dt className="flex items-center gap-2 text-xs font-medium text-emerald-100"><CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Disponíveis</dt>
+            <dd className="col-start-2 row-span-2 row-start-1 text-2xl font-bold tabular-nums text-emerald-300 sm:mt-2">{myAvailableBooks.length}</dd>
+            <dd className="col-start-1 row-start-2 mt-0.5 text-xs text-emerald-100/70">aparecem na busca</dd>
           </div>
 
-          <div className="rounded-xl border border-sky-300/15 bg-sky-400/[0.06] p-3.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-sky-100"><Clock className="h-3.5 w-3.5" aria-hidden="true" />Em andamento</div>
-            <div className="mt-2 text-2xl font-bold text-sky-300">{myNegotiatingBooks.length}</div>
-            <div className="mt-0.5 text-[11px] text-sky-100/70">trocas em conversa</div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.06] p-3.5 sm:block sm:p-4">
+            <dt className="flex items-center gap-2 text-xs font-medium text-sky-100"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Trocas concluídas</dt>
+            <dd className="col-start-2 row-span-2 row-start-1 text-2xl font-bold tabular-nums text-sky-300 sm:mt-2">{totalCompletedSwaps}</dd>
+            <dd className="col-start-1 row-start-2 mt-0.5 text-xs text-sky-100/70">{myNegotiatingBooks.length} em negociação</dd>
           </div>
-
-          <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-brand-100"><Coins className="h-3.5 w-3.5" aria-hidden="true" />Economia estimada</div>
-            <div className="mt-2 text-2xl font-bold text-white">R$ {estimatedSavings}</div>
-            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-brand-200/80"><Leaf className="h-3 w-3" aria-hidden="true" />{carbonAvoidedKg} kg de CO₂ evitados</div>
-          </div>
-        </div>
+        </dl>
       </section>
 
       {/* Barra de Filtro da Própria Estante */}
@@ -124,8 +147,9 @@ export default function MyCollection() {
           {[
             { id: 'all', label: 'Todos os Meus Livros', count: myBooks.length },
             { id: 'disponivel', label: 'Disponíveis', count: myAvailableBooks.length },
+            { id: 'pausado', label: 'Pausados / Recebidos', count: myPausedBooks.length },
             { id: 'em_negociacao', label: 'Em Negociação', count: myNegotiatingBooks.length },
-            { id: 'trocado', label: 'Histórico de Trocados', count: myCompletedBooks.length },
+            { id: 'trocado', label: 'Histórico de Trocados', count: totalCompletedSwaps },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -149,7 +173,7 @@ export default function MyCollection() {
         </div>
 
         <div className="text-xs text-slate-500 font-medium self-end sm:self-center">
-          Ponto de troca usual: <strong className="text-slate-700">{user.preferredLocation.split('-')[1]?.trim() || 'UFRN'}</strong>
+          Ponto de troca usual: <strong className="text-slate-700">{currentUser?.preferredLocation?.split('-')[1]?.trim() || 'UFRN'}</strong>
         </div>
       </div>
 
@@ -260,12 +284,24 @@ export default function MyCollection() {
                     {/* Botão Pausar / Reativar */}
                     {!isSwapped && (
                       <button
-                        onClick={() => toggleBookAvailability(book.id)}
-                        className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-                        title={isPaused ? 'Reativar para trocas' : 'Pausar trocas deste livro'}
+                        type="button"
+                        disabled={isNegotiating}
+                        onClick={() => !isNegotiating && toggleBookAvailability(book.id)}
+                        className={`p-2 rounded-xl transition-colors ${
+                          isNegotiating
+                            ? 'text-slate-300 cursor-not-allowed opacity-60'
+                            : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer'
+                        }`}
+                        title={
+                          isNegotiating
+                            ? 'Livro bloqueado em uma negociação ativa'
+                            : isPaused
+                            ? 'Reativar para trocas'
+                            : 'Pausar trocas deste livro'
+                        }
                       >
                         {isPaused ? (
-                          <PlayCircle className="w-4 h-4 text-brand-600" />
+                          <PlayCircle className={`w-4 h-4 ${isNegotiating ? 'text-slate-300' : 'text-brand-600'}`} />
                         ) : (
                           <PauseCircle className="w-4 h-4" />
                         )}
@@ -274,8 +310,19 @@ export default function MyCollection() {
 
                     {/* Botão Editar Ficha */}
                     <button
-                      onClick={() => handleOpenEdit(book)}
-                      className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+                      type="button"
+                      disabled={isNegotiating}
+                      onClick={() => !isNegotiating && handleOpenEdit(book)}
+                      title={
+                        isNegotiating
+                          ? 'Livro bloqueado em uma negociação ativa'
+                          : 'Editar ficha do exemplar'
+                      }
+                      className={`flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold text-xs transition-colors ${
+                        isNegotiating
+                          ? 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
+                          : 'bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 cursor-pointer'
+                      }`}
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Editar</span>
@@ -283,9 +330,19 @@ export default function MyCollection() {
 
                     {/* Botão Remover da Estante */}
                     <button
-                      onClick={() => setBookToDelete(book)}
-                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-                      title="Remover do Acervo"
+                      type="button"
+                      disabled={isNegotiating}
+                      onClick={() => !isNegotiating && setBookToDelete(book)}
+                      className={`p-2 rounded-xl transition-colors ${
+                        isNegotiating
+                          ? 'text-slate-300 cursor-not-allowed opacity-60'
+                          : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer'
+                      }`}
+                      title={
+                        isNegotiating
+                          ? 'Livro bloqueado em uma negociação ativa'
+                          : 'Remover do Acervo'
+                      }
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

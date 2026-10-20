@@ -6,14 +6,13 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  ShieldCheck,
   CheckCircle2,
   AlertCircle,
-  Zap,
-  Sparkles,
+  FileText,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import relerLogo from '../../assets/REler.svg';
+import LegalDocumentsModal from '../LegalDocumentsModal';
 
 export default function AuthPage() {
   const {
@@ -23,7 +22,7 @@ export default function AuthPage() {
     sendPasswordReset,
   } = useAuth();
 
-  const [mode, setMode] = useState('login'); // 'login', 'signup', 'forgot'
+  const [mode, setMode] = useState('login'); // 'login', 'signup' | 'register', 'forgot'
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -34,6 +33,10 @@ export default function AuthPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
+
+  const isRegisterMode = mode === 'signup' || mode === 'register';
 
   const clearMessages = () => {
     setErrorMsg('');
@@ -76,7 +79,7 @@ export default function AuthPage() {
     }
 
     // Modo Cadastro
-    if (mode === 'signup') {
+    if (isRegisterMode) {
       if (!name.trim()) {
         setErrorMsg('Por favor, digite seu nome completo ou como deseja ser chamado(a).');
         return;
@@ -87,6 +90,12 @@ export default function AuthPage() {
       }
       if (password !== confirmPassword) {
         setErrorMsg('As senhas digitadas não coincidem.');
+        return;
+      }
+      if (!acceptedTerms) {
+        setErrorMsg(
+          'Para criar sua conta, aceite os Termos de Uso e declare que leu a Política de Privacidade.'
+        );
         return;
       }
 
@@ -116,6 +125,10 @@ export default function AuthPage() {
 
   const handleGoogleLogin = async () => {
     clearMessages();
+    if (isRegisterMode && !acceptedTerms) {
+      setErrorMsg('Para criar sua conta, aceite os Termos de Uso e declare que leu a Política de Privacidade.');
+      return;
+    }
     try {
       setLoading(true);
       await loginWithGoogle();
@@ -147,8 +160,6 @@ export default function AuthPage() {
               className="relative z-10 h-40 sm:h-80 w-auto object-contain drop-shadow-[0_8px_20px_rgba(7,141,135,0.25)]"
             />
           </div>
-
-
         </div>
 
         {/* Card do Formulário */}
@@ -172,7 +183,7 @@ export default function AuthPage() {
                 type="button"
                 onClick={() => handleModeChange('signup')}
                 className={`flex-1 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
-                  mode === 'signup'
+                  isRegisterMode
                     ? 'bg-white text-[#078d87] shadow-sm font-extrabold'
                     : 'text-[#344c55]/80 hover:text-[#344c55]'
                 }`}
@@ -194,7 +205,7 @@ export default function AuthPage() {
 
           {/* Mensagens de Feedback */}
           {errorMsg && (
-            <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5 animate-in fade-in">
+            <div role="alert" className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5 animate-in fade-in">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <div className="flex-1 font-medium leading-relaxed">{errorMsg}</div>
             </div>
@@ -211,7 +222,7 @@ export default function AuthPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             
             {/* Campo Nome (Apenas em Cadastro) */}
-            {mode === 'signup' && (
+            {isRegisterMode && (
               <div>
                 <label className="block text-xs font-bold text-[#344c55] mb-1">
                   Nome Completo
@@ -278,7 +289,7 @@ export default function AuthPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === 'signup' ? 'Mínimo de 6 caracteres' : '••••••••'}
+                    placeholder={isRegisterMode ? 'Mínimo de 6 caracteres' : '••••••••'}
                     className="w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-[#304751] focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#078d87]/20 focus:border-[#078d87] transition-all placeholder:text-slate-400 font-medium"
                   />
                   <button
@@ -292,8 +303,8 @@ export default function AuthPage() {
               </div>
             )}
 
-            {/* Campo Confirmar Senha (apenas em 'signup') */}
-            {mode === 'signup' && (
+            {/* Campo Confirmar Senha (apenas em cadastro) */}
+            {isRegisterMode && (
               <div>
                 <label className="block text-xs font-bold text-[#344c55] mb-1">
                   Confirmação de Senha
@@ -314,6 +325,42 @@ export default function AuthPage() {
               </div>
             )}
 
+            {/* Aceite dos termos e ciência da política de privacidade */}
+            {isRegisterMode && (
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
+                <label
+                  htmlFor="accept-terms-checkbox"
+                  className="flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed cursor-pointer select-none"
+                >
+                  <input
+                    id="accept-terms-checkbox"
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(e) => {
+                      setAcceptedTerms(e.target.checked);
+                      if (e.target.checked) clearMessages();
+                    }}
+                    aria-required="true"
+                    className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#078d87] focus:ring-[#078d87] cursor-pointer shrink-0"
+                  />
+                  <span className="font-medium">
+                    Aceito os Termos de Uso e declaro que li a Política de Privacidade.
+                  </span>
+                </label>
+
+                <div className="pl-6">
+                  <button
+                    type="button"
+                    onClick={() => setIsTermsModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#078d87] hover:text-[#007c78] underline cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Ler Termos de Uso e Política de Privacidade</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Botão Principal de Envio com a paleta da logo REler */}
             <button
               type="submit"
@@ -327,7 +374,7 @@ export default function AuthPage() {
                   <span>Entrar na Plataforma</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
-              ) : mode === 'signup' ? (
+              ) : isRegisterMode ? (
                 <>
                   <span>Criar Conta</span>
                 </>
@@ -399,7 +446,25 @@ export default function AuthPage() {
 
         </div>
 
+        {!isRegisterMode && (
+          <div className="mt-5 text-center">
+            <button type="button" onClick={() => setIsTermsModalOpen(true)} className="text-xs font-semibold text-slate-200 underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-200 cursor-pointer">
+              Termos de Uso e Política de Privacidade
+            </button>
+          </div>
+        )}
       </div>
+
+      {isTermsModalOpen && (
+        <LegalDocumentsModal
+          onClose={() => setIsTermsModalOpen(false)}
+          onAccept={isRegisterMode ? () => {
+            setAcceptedTerms(true);
+            clearMessages();
+            setIsTermsModalOpen(false);
+          } : undefined}
+        />
+      )}
     </div>
   );
 }

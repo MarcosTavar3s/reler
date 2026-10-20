@@ -9,6 +9,7 @@ import {
   BookOpen,
   Sparkles,
   ShieldCheck,
+  ShieldAlert,
   Zap,
   Star,
   KeyRound,
@@ -17,23 +18,34 @@ import {
   Heart,
   Upload,
   ImageIcon,
+  Download,
+  Trash2,
+  AlertCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { MEETING_POINTS, CATEGORIES } from '../../data/constants';
 import { uploadAvatar, validateAvatarImage } from '../../services/avatarUpload';
+import { auth } from '../../services/firebase';
+import { deleteMyAccount } from '../../services/authApi';
 import relerSimbolo from '../../assets/REler-simbolo.svg';
 import CategorySearch from '../CategorySearch';
 import { filterCategories } from '../../utils/categories';
 
 export default function ProfileSettingsModal() {
-  const { user, isProfileModalOpen, setIsProfileModalOpen, updateProfileInfo } = useApp();
-  const { sendPasswordReset, firebaseUser } = useAuth();
+  const { user, myBooks, swaps, isProfileModalOpen, setIsProfileModalOpen, updateProfileInfo } = useApp();
+  const { sendPasswordReset, firebaseUser, logout } = useAuth();
 
   const [activeTab, setActiveTab] = useState('profile'); // 'profile', 'ufrn', 'genres', 'security'
   const [saving, setSaving] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
+
+  // Estados de exclusão de conta (LGPD)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   // Estados dos campos do formulário
   const [name, setName] = useState('');
@@ -44,7 +56,10 @@ export default function ProfileSettingsModal() {
   const [phone, setPhone] = useState('');
   const [favoriteGenres, setFavoriteGenres] = useState([]);
   const [categoryQuery, setCategoryQuery] = useState('');
-  const matchingCategories = filterCategories(CATEGORIES.filter((category) => category !== 'Todos'), categoryQuery);
+  const matchingCategories = filterCategories(
+    CATEGORIES.filter((category) => category !== 'Todos'),
+    categoryQuery
+  );
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState(null);
   const [avatarError, setAvatarError] = useState('');
@@ -66,6 +81,9 @@ export default function ProfileSettingsModal() {
       setAvatarPreviewUrl(null);
       setAvatarError('');
       setResetSent(false);
+      setShowDeleteConfirm(false);
+      setDeleteConfirmText('');
+      setDeleteError('');
     }
   }, [user, isProfileModalOpen]);
 
@@ -105,6 +123,95 @@ export default function ProfileSettingsModal() {
       alert(err.message || 'Erro ao enviar e-mail de redefinição.');
     } finally {
       setResetLoading(false);
+    }
+  };
+
+  // Exportar dados do perfil e resumo da conta em JSON (Portabilidade LGPD)
+  const handleExportData = () => {
+    const exportPayload = {
+      exportedAt: new Date().toISOString(),
+      platform: 'REler — Troca Comunitária de Livros na UFRN e Natal',
+      lgpdNotice:
+        'Arquivo gerado em conformidade com a Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018).',
+      profile: {
+        uid: user?.uid || user?.id || firebaseUser?.uid || null,
+        name: user?.name || name || '',
+        email: user?.email || firebaseUser?.email || '',
+        emailVerified: Boolean(user?.emailVerified ?? firebaseUser?.emailVerified),
+        role: user?.role || role || '',
+        bio: user?.bio || bio || '',
+        preferredLocation: user?.preferredLocation || preferredLocation || '',
+        phone: user?.phone || phone || '',
+        favoriteGenres: user?.favoriteGenres || favoriteGenres || [],
+        avatar: user?.avatar || avatar || null,
+      },
+      accountSummary: {
+        credits: user?.credits ?? 0,
+        heldCredits: user?.heldCredits ?? 0,
+        availableCredits: Math.max(0, (user?.credits ?? 0) - (user?.heldCredits || 0)),
+        reputation: user?.reputation ?? 5.0,
+        ratingCount: user?.ratingCount ?? 0,
+        completedSwaps: user?.completedSwaps ?? 0,
+        completedDonations: user?.completedDonations ?? 0,
+        registeredBooksCount: Array.isArray(myBooks) ? myBooks.length : 0,
+        totalSwapsCount: Array.isArray(swaps) ? swaps.length : 0,
+      },
+    };
+
+    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'reler-meus-dados.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Excluir permanentemente a própria conta (LGPD)
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim() !== 'EXCLUIR') {
+      setDeleteError('Por favor, digite exatamente EXCLUIR para confirmar a exclusão permanente.');
+      return;
+    }
+
+    setDeleteLoading(true);
+    setDeleteError('');
+    try {
+      const currentUser = auth.currentUser || firebaseUser;
+      const idToken = await currentUser?.getIdToken();
+      if (!idToken) {
+        throw new Error('Sua sessão expirou. Faça login novamente antes de excluir a conta.');
+      }
+
+      const res = await deleteMyAccount(idToken);
+      if (res && res.success === false) {
+        const err = new Error(
+          res.error?.message || 'Não foi possível concluir a exclusão da conta.'
+        );
+        err.status = res.statusCode;
+        err.code = res.error?.code;
+        throw err;
+      }
+
+      setIsProfileModalOpen(false);
+      await logout();
+    } catch (err) {
+      if (err?.status === 409 || err?.statusCode === 409) {
+        setDeleteError(
+          err.message ||
+            'Não é possível excluir sua conta enquanto existirem trocas agendadas ou em andamento pendentes de conclusão. Conclua ou cancele as negociações ativas antes de prosseguir.'
+        );
+      } else {
+        setDeleteError(
+          err?.message || 'Ocorreu um erro ao excluir sua conta. Tente novamente em instantes.'
+        );
+      }
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -418,7 +525,11 @@ export default function ProfileSettingsModal() {
               </div>
 
               <CategorySearch value={categoryQuery} onChange={setCategoryQuery} />
-              {matchingCategories.length === 0 && <p role="status" className="text-xs text-slate-500">Nenhuma categoria encontrada. Tente outro termo.</p>}
+              {matchingCategories.length === 0 && (
+                <p role="status" className="text-xs text-slate-500">
+                  Nenhuma categoria encontrada. Tente outro termo.
+                </p>
+              )}
               <div className="flex flex-wrap gap-2 pt-2">
                 {matchingCategories.map((genre) => {
                   const isSelected = favoriteGenres.includes(genre);
@@ -455,7 +566,8 @@ export default function ProfileSettingsModal() {
                     <Zap className="w-4 h-4 fill-accent-500 text-accent-500" />
                     <span>{Math.max(0, (user?.credits ?? 0) - (user?.heldCredits || 0))}</span>
                   </div>
-                  <span className="text-[10px] font-bold text-accent-900 uppercase">Créditos disponíveis</span><p className="text-[10px] text-slate-500 mt-1">{user?.heldCredits || 0} reservados para doações</p>
+                  <span className="text-[10px] font-bold text-accent-900 uppercase">Créditos disponíveis</span>
+                  <p className="text-[10px] text-slate-500 mt-1">{user?.heldCredits || 0} reservados para doações</p>
                 </div>
 
                 <div className="p-3 bg-brand-50 border border-brand-200/80 rounded-2xl text-center">
@@ -463,7 +575,9 @@ export default function ProfileSettingsModal() {
                     <Star className="w-4 h-4 fill-accent-400 text-accent-400" />
                     <span>{user?.ratingCount ? user.reputation : '—'}</span>
                   </div>
-                  <span className="text-[10px] font-bold text-brand-900 uppercase">Reputação ({user?.ratingCount || 0} avaliações)</span>
+                  <span className="text-[10px] font-bold text-brand-900 uppercase">
+                    Reputação ({user?.ratingCount || 0} avaliações)
+                  </span>
                 </div>
               </div>
 
@@ -479,7 +593,6 @@ export default function ProfileSettingsModal() {
                     <span>Verificado</span>
                   </span>
                 </div>
-
               </div>
 
               {/* Redefinição de Senha */}
@@ -515,6 +628,133 @@ export default function ProfileSettingsModal() {
                   </button>
                 )}
               </div>
+
+              {/* Privacidade, Termos & Dados (LGPD) */}
+              <section className="p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-4">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-[#304751]">
+                  <ShieldCheck className="w-4 h-4 text-[#078d87]" />
+                  <span>Privacidade, Termos & Dados (LGPD)</span>
+                </div>
+
+                {/* 1. Resumo da cláusula de responsabilidade em encontros presenciais e uso de dados */}
+                <div className="p-3.5 bg-amber-50/90 border border-amber-200 rounded-xl text-xs text-amber-950 space-y-1.5 leading-relaxed">
+                  <div className="font-extrabold flex items-center gap-1.5 text-amber-900">
+                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Isenção de Responsabilidade em Encontros Presenciais</span>
+                  </div>
+                  <p>
+                    A plataforma REler atua exclusivamente como meio tecnológico de aproximação entre leitores na UFRN e em Natal, <strong>não se responsabilizando por nenhum contratempo, incidente, atraso, cancelamento, divergência quanto ao estado do livro, perda ou dano material/pessoal</strong> antes, durante ou após os encontros presenciais. Priorize sempre pontos seguros, públicos e movimentados do campus.
+                  </p>
+                  <p className="text-[11px] text-amber-900/90 pt-1 border-t border-amber-200/70">
+                    <strong>Uso de dados (LGPD):</strong> seus dados são utilizados estritamente para autenticação, reputação comunitária, chat de combinação de troca e check-in opcional de localização na entrega.
+                  </p>
+                </div>
+
+                {/* 2. Exportação de dados e 3. Exclusão permanente */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleExportData}
+                    className="py-2.5 px-4 bg-white hover:bg-slate-100 text-[#304751] border border-slate-200 text-xs font-extrabold rounded-xl shadow-xs transition-all cursor-pointer inline-flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4 text-[#078d87]" />
+                    <span>Exportar meus dados (JSON)</span>
+                  </button>
+
+                  {!showDeleteConfirm && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDeleteConfirm(true);
+                        setDeleteConfirmText('');
+                        setDeleteError('');
+                      }}
+                      className="py-2.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold rounded-xl transition-all cursor-pointer inline-flex items-center gap-2"
+                    >
+                      <Trash2 className="w-4 h-4 text-rose-600" />
+                      <span>Excluir minha conta permanentemente</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Confirmação em duas etapas para exclusão permanente da conta */}
+                {showDeleteConfirm && (
+                  <div className="p-4 bg-rose-50/80 border border-rose-200 rounded-2xl space-y-3 animate-in fade-in">
+                    <div className="flex items-start gap-2 text-xs text-rose-900">
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="space-y-1 leading-relaxed">
+                        <p className="font-extrabold">
+                          Atenção: Esta ação é irreversível!
+                        </p>
+                        <p>
+                          Seus livros disponíveis serão removidos do catálogo, seus dados pessoais serão anonimizados conforme a LGPD e seu acesso será encerrado imediatamente. Caso possua trocas agendadas pendentes de conclusão, finalize-as ou cancele-as antes de excluir a conta.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="confirm-delete-account-input"
+                        className="block text-xs font-bold text-rose-900 mb-1"
+                      >
+                        Para confirmar, digite <span className="font-mono font-black">EXCLUIR</span> abaixo:
+                      </label>
+                      <input
+                        id="confirm-delete-account-input"
+                        type="text"
+                        value={deleteConfirmText}
+                        onChange={(e) => {
+                          setDeleteConfirmText(e.target.value);
+                          if (deleteError) setDeleteError('');
+                        }}
+                        placeholder="Digite EXCLUIR"
+                        className="w-full px-3.5 py-2 bg-white border border-rose-300 rounded-xl text-xs font-bold text-rose-950 focus:outline-hidden focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
+                      />
+                    </div>
+
+                    {deleteError && (
+                      <div
+                        role="alert"
+                        className="p-3 bg-white border border-rose-300 rounded-xl text-xs font-semibold text-rose-700 flex items-start gap-2"
+                      >
+                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <span>{deleteError}</span>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        disabled={deleteLoading}
+                        onClick={() => {
+                          setShowDeleteConfirm(false);
+                          setDeleteConfirmText('');
+                          setDeleteError('');
+                        }}
+                        className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={deleteLoading || deleteConfirmText.trim() !== 'EXCLUIR'}
+                        onClick={handleDeleteAccount}
+                        className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold shadow-xs transition-all disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {deleteLoading ? (
+                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          <>
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Confirmar exclusão definitiva</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
 
             </div>
           )}

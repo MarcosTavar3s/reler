@@ -11,6 +11,16 @@ service firebase.storage {
         && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
     }
 
+    function isOwner(userId) {
+      return signedInWithVerifiedEmail() && request.auth.uid == userId;
+    }
+
+    function isValidImageUpload() {
+      return request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+    }
+
     // Cada pessoa só grava a própria foto, em um caminho fixo e sem SVG.
     match /avatars/{userId}/{fileName} {
       allow read: if request.auth != null;
@@ -19,6 +29,12 @@ service firebase.storage {
         && fileName.matches('avatar\\.(jpg|png|webp)')
         && validAvatarImage();
       allow delete: if signedInWithVerifiedEmail() && request.auth.uid == userId;
+    }
+
+    match /books/{userId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isOwner(userId) && isValidImageUpload();
+      allow delete: if isOwner(userId);
     }
 
     match /{allPaths=**} {

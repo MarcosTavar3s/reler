@@ -4,16 +4,13 @@ import {
   Search, 
   Sparkles, 
   Upload, 
-  BookOpen, 
   Loader2, 
   Check, 
-  AlertCircle, 
-  HelpCircle,
-  Zap,
-  ExternalLink
+  AlertCircle
 } from 'lucide-react';
 import { CONDITIONS } from '../data/constants';
 import { searchBookByQuery, getBookDetails, getPopularPresets } from '../services/bookApiService';
+import { uploadBookCover } from '../services/bookCoverUpload';
 import BookCover from './BookCover';
 import { useApp } from '../context/AppContext';
 import BookCategoryAndLocationFields from './BookCategoryAndLocationFields';
@@ -54,6 +51,8 @@ export default function BookFormModal() {
   const [apiResults, setApiResults] = useState([]);
   const [apiMessage, setApiMessage] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [coverUploadError, setCoverUploadError] = useState('');
   const [selectingId, setSelectingId] = useState(null);
   const [previousImport, setPreviousImport] = useState(null);
   const requestRef = useRef(null);
@@ -74,6 +73,8 @@ export default function BookFormModal() {
     setSelectingId(null);
     setIsSearchingApi(false);
     setPreviousImport(null);
+    setIsUploadingCover(false);
+    setCoverUploadError('');
     if (bookToEdit) {
       setFormData({
         title: bookToEdit.title || '',
@@ -174,27 +175,23 @@ export default function BookFormModal() {
     setApiMessage(null);
   };
 
-  // Upload de Foto Local: a imagem é reduzida (máx. 480px, JPEG) antes de ser salva com o livro,
-  // para respeitar o limite de tamanho de um documento do Firestore.
-  const handleFileUpload = (e) => {
+  // Upload de Foto da Capa para o Firebase Storage (`books/${uid}/${Date.now()}-${safeFileName}`)
+  const handleFileUpload = async (e) => {
     const file = e.target.files && e.target.files[0];
+    e.target.value = '';
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const image = new Image();
-      image.onload = () => {
-        const scale = Math.min(1, 480 / Math.max(image.width, image.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(image.width * scale);
-        canvas.height = Math.round(image.height * scale);
-        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-        setFormData((prev) => ({ ...prev, coverUrl: canvas.toDataURL('image/jpeg', 0.7) }));
-      };
-      image.onerror = () => alert('Não foi possível ler esta imagem. Tente outro arquivo.');
-      image.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    const uid = user?.uid || user?.id;
+    setCoverUploadError('');
+    setIsUploadingCover(true);
+    try {
+      const downloadUrl = await uploadBookCover(file, uid);
+      setFormData((prev) => ({ ...prev, coverUrl: downloadUrl }));
+    } catch (error) {
+      setCoverUploadError(error.message || 'Não foi possível enviar a foto da capa. Tente outro arquivo.');
+    } finally {
+      setIsUploadingCover(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -469,27 +466,61 @@ export default function BookFormModal() {
                 </div>
 
                 <div className="flex-1 min-w-0 space-y-2">
-                  <input
-                    type="url"
-                    value={formData.coverUrl}
-                    onChange={(e) => setFormData({ ...formData, coverUrl: e.target.value })}
-                    placeholder="URL da imagem da capa (ex: https://...)"
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:border-brand-500 outline-hidden"
-                  />
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="url"
+                      value={formData.coverUrl}
+                      onChange={(e) => {
+                        setCoverUploadError('');
+                        setFormData({ ...formData, coverUrl: e.target.value });
+                      }}
+                      placeholder="URL da imagem da capa (ex: https://...)"
+                      className="flex-1 min-w-0 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:border-brand-500 outline-hidden"
+                    />
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer shadow-2xs transition-colors">
-                      <Upload className="w-3.5 h-3.5 text-brand-600" />
-                      <span>Fazer upload de foto do livro</span>
+                    <label
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border shadow-2xs transition-colors shrink-0 ${
+                        isUploadingCover
+                          ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-wait'
+                          : 'bg-white hover:bg-brand-50 border-brand-200 text-brand-700 cursor-pointer'
+                      }`}
+                    >
+                      {isUploadingCover ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 text-brand-600 animate-spin" />
+                          <span>Enviando capa...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-3.5 h-3.5 text-brand-600" />
+                          <span>Enviar foto da capa</span>
+                        </>
+                      )}
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={isUploadingCover}
                         onChange={handleFileUpload}
                         className="hidden"
                       />
                     </label>
-                    <span className="text-[11px] text-slate-400">Tire uma foto do exemplar real</span>
                   </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-slate-400">
+                      Fotografe a capa do exemplar ou selecione JPG, PNG ou WebP (máx. 5 MB)
+                    </span>
+                  </div>
+
+                  {coverUploadError && (
+                    <div
+                      role="alert"
+                      className="flex items-center gap-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+                      <span>{coverUploadError}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -587,7 +618,7 @@ export default function BookFormModal() {
             <button
               type="submit"
               form="book-form"
-              disabled={isSaving || Boolean(selectingId)}
+              disabled={isSaving || isUploadingCover || Boolean(selectingId)}
               className="flex-1 sm:flex-initial px-6 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-60 disabled:cursor-wait text-white rounded-xl text-xs sm:text-sm font-extrabold shadow-md shadow-brand-200 transition-all cursor-pointer flex items-center justify-center gap-2"
             >
               <Check className="w-4 h-4" />

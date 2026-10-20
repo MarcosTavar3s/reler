@@ -1,8 +1,16 @@
 import React, { useState, useMemo } from 'react';
-import { LayoutGrid, List, MapPin, BookX, Plus, Sparkles } from 'lucide-react';
+import { LayoutGrid, List, MapPin, BookX, Plus } from 'lucide-react';
 import BookCard from './BookCard';
 import LocationsMap from './LocationsMap';
 import { useApp } from '../context/AppContext';
+
+export function normalizeSearchText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 export default function BookGrid({ onFilterCountChange }) {
   const {
@@ -30,16 +38,19 @@ export default function BookGrid({ onFilterCountChange }) {
   const filteredBooks = useMemo(() => {
     let result = [...books];
 
-    // 1. Busca Textual
-    if (searchQuery.trim() !== '') {
-      const q = searchQuery.toLowerCase().trim();
+    // 1. Busca Textual insensível a acentos e caixa
+    const q = normalizeSearchText(searchQuery);
+    if (q !== '') {
+      const compactQuery = q.replace(/[-\s]/g, '');
       result = result.filter(
         (b) =>
-          b.title.toLowerCase().includes(q) ||
-          b.author.toLowerCase().includes(q) ||
-          (b.isbn && b.isbn.replace(/[-\s]/g, '').includes(q.replace(/[-\s]/g, ''))) ||
-          (b.description && b.description.toLowerCase().includes(q)) ||
-          b.location.toLowerCase().includes(q)
+          normalizeSearchText(b.title).includes(q) ||
+          normalizeSearchText(b.author).includes(q) ||
+          normalizeSearchText(b.category).includes(q) ||
+          normalizeSearchText(b.ownerName).includes(q) ||
+          (b.isbn && normalizeSearchText(b.isbn).replace(/[-\s]/g, '').includes(compactQuery)) ||
+          (b.description && normalizeSearchText(b.description).includes(q)) ||
+          normalizeSearchText(b.location).includes(q)
       );
     }
 

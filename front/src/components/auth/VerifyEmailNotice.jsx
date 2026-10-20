@@ -155,26 +155,28 @@ export default function VerifyEmailNotice() {
           </div>
 
           {/* Aviso para desenvolvedores usando emuladores */}
-          <div className="mt-6 pt-5 border-t border-slate-100 text-left">
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500 space-y-1">
-              <div className="flex items-center gap-1.5 font-bold text-[#304751]">
-                <ShieldAlert className="w-3.5 h-3.5 text-[#078d87]" />
-                <span>Ambiente Local & Emuladores</span>
+          {Boolean(import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST) && (
+            <div className="mt-6 pt-5 border-t border-slate-100 text-left">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500 space-y-1">
+                <div className="flex items-center gap-1.5 font-bold text-[#304751]">
+                  <ShieldAlert className="w-3.5 h-3.5 text-[#078d87]" />
+                  <span>Ambiente Local & Emuladores</span>
+                </div>
+                <p>
+                  Em ambiente com Firebase Emulator, acesse a interface em{' '}
+                  <a
+                    href="http://127.0.0.1:4000/auth"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-[#078d87] underline inline-flex items-center gap-0.5 hover:text-[#007c78]"
+                  >
+                    http://127.0.0.1:4000/auth <ExternalLink className="w-3 h-3" />
+                  </a>{' '}
+                  para visualizar o link de verificação ou alternar o status do usuário.
+                </p>
               </div>
-              <p>
-                Em ambiente com Firebase Emulator, acesse a interface em{' '}
-                <a
-                  href="http://127.0.0.1:4000/auth"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-bold text-[#078d87] underline inline-flex items-center gap-0.5 hover:text-[#007c78]"
-                >
-                  http://127.0.0.1:4000/auth <ExternalLink className="w-3 h-3" />
-                </a>{' '}
-                para visualizar o link de verificação ou alternar o status do usuário.
-              </p>
             </div>
-          </div>
+          )}
 
           {/* Sair da conta */}
           <div className="mt-4 text-center">

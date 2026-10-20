@@ -1,6 +1,72 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
 /**
+ * Helper para requisições JSON autenticadas ou públicas nas rotas de /auth.
+ *
+ * @param {string} path Caminho relativo da rota (ex.: '/auth/me')
+ * @param {{ method?: string, token?: string, body?: unknown }} [options]
+ */
+export async function requestJson(path, { method = 'GET', token, body } = {}) {
+  const headers = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (err) {
+    const netError = new Error(
+      'Não foi possível conectar ao servidor backend (verifique se a API está em execução).'
+    );
+    netError.code = 'NETWORK_ERROR';
+    netError.networkUnavailable = true;
+    netError.cause = err;
+    throw netError;
+  }
+
+  if (response.status === 204) {
+    return { success: true, statusCode: 204 };
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      data?.error?.message ||
+      data?.message ||
+      response.statusText ||
+      'Falha ao processar a requisição no servidor.';
+    const apiError = new Error(message);
+    apiError.code = data?.error?.code || `HTTP_${response.status}`;
+    apiError.status = response.status;
+    apiError.statusCode = response.status;
+    apiError.error = data?.error || { code: apiError.code, message };
+    throw apiError;
+  }
+
+  if (data && typeof data === 'object') {
+    const userObj = data.user && typeof data.user === 'object' ? data.user : null;
+    return {
+      ...(userObj || {}),
+      ...data,
+      success: true,
+      ...(userObj ? { user: userObj } : {}),
+      statusCode: response.status,
+    };
+  }
+
+  return data;
+}
+
+/**
  * Consulta a rota /auth/me da API Fastify enviando o Firebase ID Token.
  * Esta rota valida o token, confirma verificação de e-mail e garante o perfil do usuário
  * no Firestore com seu saldo de créditos inicial.
@@ -101,6 +167,24 @@ export async function updateUserProfile(idToken, profileData) {
       },
     };
   }
+}
+
+/**
+ * Solicita a exclusão permanente da própria conta (direito ao esquecimento / LGPD).
+ *
+ * @param {string} idToken Firebase JWT ID Token
+ */
+export async function deleteMyAccount(idToken) {
+  return requestJson('/auth/me', { method: 'DELETE', token: idToken });
+}
+
+/**
+ * Consulta o perfil público de um leitor pelo seu UID.
+ *
+ * @param {string} uid Identificador do usuário
+ */
+export async function fetchPublicUserProfile(uid) {
+  return requestJson(`/auth/users/${encodeURIComponent(uid)}/public`, { method: 'GET' });
 }
 
 /**

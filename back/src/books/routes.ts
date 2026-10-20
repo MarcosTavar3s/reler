@@ -13,15 +13,73 @@ const optionalInt = (max: number, label: string) =>
     z.number({ invalid_type_error: `${label} inválido.` }).int().min(0).max(max).optional(),
   );
 
-// Capas enviadas pelo usuário chegam como data URL (já reduzidas pelo cliente); o limite
-// protege o teto de 1 MiB de um documento do Firestore.
-const coverUrlSchema = z
+export const ALLOWED_COVER_HOSTS = new Set([
+  'books.google.com',
+  'books.googleusercontent.com',
+  'lh3.googleusercontent.com',
+  'covers.openlibrary.org',
+  'images-na.ssl-images-amazon.com',
+  'm.media-amazon.com',
+  'firebasestorage.googleapis.com',
+  'storage.googleapis.com',
+  'images.unsplash.com',
+  'localhost',
+  '127.0.0.1',
+]);
+
+// Capas enviadas pelo usuário chegam como data URL (já reduzidas pelo cliente) ou URL de
+// provedores confiáveis; o limite protege o teto de 1 MiB de um documento do Firestore.
+export const coverUrlSchema = z
   .string()
+  .trim()
   .max(400_000, 'A imagem da capa é grande demais.')
-  .refine(
-    (value) => value === '' || /^https?:\/\//i.test(value) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(value),
-    'URL de capa inválida.',
-  );
+  .transform((value) =>
+    value.replace(/^http:\/\/(books\.google\.com|books\.googleusercontent\.com)(?=\/|:|$)/i, 'https://$1'),
+  )
+  .superRefine((value, ctx) => {
+    if (value === '' || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(value)) {
+      return;
+    }
+
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(value);
+    } catch {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'URL de capa inválida.',
+      });
+      return;
+    }
+
+    if (parsedUrl.username || parsedUrl.password) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'URL de capa inválida.',
+      });
+      return;
+    }
+
+    const hostname = parsedUrl.hostname.toLowerCase();
+    const isLocalEmulator = hostname === 'localhost' || hostname === '127.0.0.1';
+    const hasAllowedProtocol =
+      parsedUrl.protocol === 'https:' || (isLocalEmulator && parsedUrl.protocol === 'http:');
+
+    if (!hasAllowedProtocol) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'A URL da capa deve utilizar protocolo seguro (HTTPS).',
+      });
+      return;
+    }
+
+    if (!ALLOWED_COVER_HOSTS.has(hostname)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Domínio da imagem de capa não é permitido. Utilize um provedor confiável.',
+      });
+    }
+  });
 
 const bookSchema = z.object({
   exchangePreference: z.enum(['troca', 'doacao', 'ambos']).default('ambos'),
@@ -42,7 +100,6 @@ const bookSchema = z.object({
 // `.partial()` torna cada campo opcional e não aplica os defaults a campos ausentes,
 // então uma edição parcial nunca sobrescreve o que não foi enviado.
 const bookPatchSchema = bookSchema.partial();
-
 
 const statusSchema = z.object({ status: z.enum(['disponivel', 'pausado']) });
 

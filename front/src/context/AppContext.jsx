@@ -95,19 +95,70 @@ export function AppProvider({ children }) {
     if (!swapPagingInitialized.current) { swapPagingInitialized.current = true; setSwapCursor(page.nextCursor); }
   }, [api]);
 
-
-  // O listener avisa mudanças; a API continua hidratando perfis e controlando permissões.
+  // O listener em tempo real avisa mudanças em `swaps`; o polling de 5s só entra em ação
+  // como fallback caso `db` não esteja disponível ou `onSnapshot` dispare erro.
   useEffect(() => {
     if (!firebaseUser?.emailVerified) return undefined;
-    let timer;
-    const stop = onSnapshot(query(collection(db, 'swaps'),
-      where('participants', 'array-contains', firebaseUser.uid), orderBy('createdAt', 'desc'), limit(100)),
-      () => {
+    let alive = true;
+    let timer = null;
+    let fallback = null;
+    let unsubscribe = () => {};
+
+    const startFallback = () => {
+      if (!alive || fallback) return;
+      fallback = setInterval(() => {
+        if (!document.hidden) loadSwaps().catch(() => {});
+      }, CHAT_REFRESH_MS);
+    };
+
+    const stopFallback = () => {
+      if (fallback) {
+        clearInterval(fallback);
+        fallback = null;
+      }
+    };
+
+    if (!db) {
+      startFallback();
+      return () => {
+        alive = false;
         clearTimeout(timer);
-        timer = setTimeout(() => { loadSwaps().catch(() => {}); }, 150);
-      },
-      () => { /* A sincronização periódica da API mantém o fluxo disponível. */ });
-    return () => { clearTimeout(timer); stop(); };
+        stopFallback();
+      };
+    }
+
+    try {
+      unsubscribe = onSnapshot(
+        query(
+          collection(db, 'swaps'),
+          where('participants', 'array-contains', firebaseUser.uid),
+          orderBy('createdAt', 'desc'),
+          limit(100)
+        ),
+        (snapshot) => {
+          if (!alive) return;
+          if (!snapshot.metadata?.fromCache) stopFallback();
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            if (alive) loadSwaps().catch(() => {});
+          }, 150);
+        },
+        () => {
+          if (!alive) return;
+          loadSwaps().catch(() => {});
+          startFallback();
+        }
+      );
+    } catch {
+      startFallback();
+    }
+
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      stopFallback();
+      unsubscribe();
+    };
   }, [firebaseUser, loadSwaps]);
 
   const loadMoreSwaps = async () => {
@@ -159,17 +210,6 @@ export function AppProvider({ children }) {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [refreshData]);
-
-  // Na aba de trocas, atualiza as conversas com mais frequência
-  useEffect(() => {
-    if (activeTab !== 'swaps') return undefined;
-
-    const interval = setInterval(() => {
-      if (!document.hidden) loadSwaps().catch(() => {});
-    }, CHAT_REFRESH_MS);
-
-    return () => clearInterval(interval);
-  }, [activeTab, loadSwaps]);
 
   // Atualização das informações do perfil do usuário
   const updateProfileInfo = async (profileData) => {
@@ -286,7 +326,6 @@ export function AppProvider({ children }) {
   const cancelSwap = (swapId) =>
     runSwapAction(() => api.cancelSwap(swapId), 'Troca cancelada.', 'info');
 
-
   const rejectSwap = (swapId) =>
     runSwapAction(() => api.rejectSwap(swapId), 'Proposta recusada.', 'info');
   const proposeMeeting = (swapId, data) =>
@@ -299,7 +338,6 @@ export function AppProvider({ children }) {
     runSwapAction(() => api.reviewSwap(swapId, rating, feedback), 'Avaliação registrada.', 'success');
   const reportIncident = (swapId, reason, source = 'troca') =>
     runSwapAction(() => api.reportIncident(swapId, reason, source), 'Denúncia enviada ao administrador. O pedido foi suspenso para análise.', 'info');
-
 
   const sendMessageInSwap = async (swapId, text, messageId) => {
     if (!text || !text.trim()) return false;

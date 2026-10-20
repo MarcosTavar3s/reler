@@ -1,0 +1,26 @@
+{
+  "name": "REler — Troca de Livros UFRN & Natal",
+  "short_name": "REler",
+  "description": "Plataforma comunitária para troca 1:1 e circulação solidária de livros no campus da UFRN e em Natal/RN.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#fdfbf7",
+  "theme_color": "#5c4033",
+  "icons": [
+    {
+      "src": "/REler-simbolo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/REler.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

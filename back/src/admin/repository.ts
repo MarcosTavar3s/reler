@@ -1,10 +1,133 @@
 import { FieldPath, FieldValue, type Firestore, type Query, type QueryDocumentSnapshot, type DocumentSnapshot } from 'firebase-admin/firestore';
-import type { AdminAccountAccess, AdminAction, AdminService, AdminUser } from './types.js';
+import type { AdminAccountAccess, AdminAction, AdminActionInput, AdminService, AdminUser } from './types.js';
 import { AppError } from '../errors.js';
 import { loadAdminOverview } from './analytics.js';
 import { loadUserSummaries } from '../auth/user-summary.js';
 
 const PAGE_SIZE = 50;
+
+function readDocData(doc: unknown): Record<string, any> {
+  if (!doc || typeof doc !== 'object') return {};
+  const maybeDoc = doc as { data?: (() => Record<string, any> | undefined) | Record<string, any> };
+  if (typeof maybeDoc.data === 'function') return maybeDoc.data() ?? {};
+  if (maybeDoc.data && typeof maybeDoc.data === 'object') return maybeDoc.data;
+  return {};
+}
+
+function readField(doc: unknown, field: string): any {
+  if (doc && typeof (doc as { get?: (f: string) => any }).get === 'function') {
+    const val = (doc as { get: (f: string) => any }).get(field);
+    if (val !== undefined) return val;
+  }
+  const data = readDocData(doc);
+  return field.split('.').reduce((acc, part) => acc?.[part], data);
+}
+
+async function updateDocument(
+  db: Firestore,
+  collectionName: string,
+  docId: string,
+  doc: unknown,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const ref = (doc as { ref?: { update?: (p: Record<string, unknown>) => Promise<unknown> } })?.ref;
+  if (ref && typeof ref.update === 'function') {
+    await ref.update(patch);
+    return;
+  }
+  const docRef = db.collection(collectionName).doc(docId) as unknown as {
+    update?: (p: Record<string, unknown>) => Promise<unknown>;
+    set?: (p: Record<string, unknown>, opts?: { merge: boolean }) => Promise<unknown>;
+  };
+  if (typeof docRef.update === 'function') {
+    await docRef.update(patch);
+  } else if (typeof docRef.set === 'function') {
+    await docRef.set(patch, { merge: true });
+  }
+}
+
+export async function sanitizeDisabledAccount(db: Firestore, uid: string, actorUid: string): Promise<void> {
+  const now = new Date().toISOString();
+
+  const booksCol = db.collection('books') as unknown as {
+    where?: (field: string, op: string, value: unknown) => any;
+  };
+  if (typeof booksCol?.where === 'function') {
+    let booksQuery = booksCol.where('ownerId', '==', uid);
+    if (typeof booksQuery?.where === 'function') {
+      booksQuery = booksQuery.where('status', '==', 'disponivel');
+    }
+    const booksSnap = await booksQuery.get();
+    for (const bookDoc of booksSnap?.docs ?? []) {
+      const ownerId = readField(bookDoc, 'ownerId') ?? uid;
+      const status = readField(bookDoc, 'status') ?? 'disponivel';
+      if (ownerId === uid && status === 'disponivel') {
+        await updateDocument(db, 'books', bookDoc.id, bookDoc, {
+          status: 'pausado',
+          updatedAt: now,
+        });
+      }
+    }
+  }
+
+  const swapsCol = db.collection('swaps') as unknown as {
+    where?: (field: string, op: string, value: unknown) => { get: () => Promise<{ docs: any[] }> };
+  };
+  let swapDocs: any[] = [];
+  if (typeof swapsCol?.where === 'function') {
+    const firstSnap = await swapsCol.where('participantIds', 'array-contains', uid).get();
+    swapDocs = firstSnap?.docs ?? [];
+    if (swapDocs.length === 0) {
+      const secondSnap = await swapsCol.where('participants', 'array-contains', uid).get();
+      swapDocs = secondSnap?.docs ?? [];
+    }
+  }
+
+  for (const swapDoc of swapDocs) {
+    const status = readField(swapDoc, 'status');
+    if (!['pendente', 'aceita', 'agendada'].includes(status)) continue;
+
+    await updateDocument(db, 'swaps', swapDoc.id, swapDoc, {
+      status: 'cancelada',
+      cancelledBy: actorUid,
+      updatedAt: now,
+    });
+
+    const bookIds = [
+      readField(swapDoc, 'bookId') ?? readField(swapDoc, 'requestedBook')?.id,
+      readField(swapDoc, 'offeredBookId') ?? readField(swapDoc, 'offeredBook')?.id,
+    ].filter((id): id is string => typeof id === 'string' && id.length > 0);
+
+    for (const bookId of bookIds) {
+      const bookSnap = await db.collection('books').doc(bookId).get();
+      if (!bookSnap?.exists) continue;
+      const bookStatus = readField(bookSnap, 'status');
+      if (bookStatus === 'em_negociacao') {
+        const bookOwner = readField(bookSnap, 'ownerId');
+        await updateDocument(db, 'books', bookId, bookSnap, {
+          status: bookOwner === uid ? 'pausado' : 'disponivel',
+          updatedAt: now,
+        });
+      }
+    }
+
+    const swapType =
+      readField(swapDoc, 'swapType') ?? (readField(swapDoc, 'kind') === 'doacao' ? 'credits' : undefined);
+    const requesterId = readField(swapDoc, 'requesterId') ?? readField(swapDoc, 'proposerId');
+    if ((status === 'aceita' || status === 'agendada') && swapType === 'credits' && requesterId) {
+      const requesterSnap = await db.collection('users').doc(requesterId).get();
+      if (requesterSnap?.exists) {
+        const currentCredits = Number(readField(requesterSnap, 'credits') ?? 0);
+        const currentHeld = Number(readField(requesterSnap, 'heldCredits') ?? 0);
+        await updateDocument(db, 'users', requesterId, requesterSnap, {
+          credits: currentCredits + 1,
+          heldCredits: Math.max(0, currentHeld - 1),
+          updatedAt: now,
+        });
+      }
+    }
+  }
+}
 
 async function page<T>(query: Query, cursor: string | undefined, map: (doc: QueryDocumentSnapshot) => T) {
   let ordered = query.orderBy(FieldPath.documentId());
@@ -114,6 +237,9 @@ export function createAdminRepository(db: Firestore, accounts?: AdminAccountAcce
         batch.update(ref, { accountUpdatePending: false, updatedAt: FieldValue.serverTimestamp() });
         batch.update(actionRef, { status: 'completed', completedAt: new Date().toISOString() });
         await batch.commit();
+        if (input.disabled === true) {
+          await sanitizeDisabledAccount(db, uid, adminId);
+        }
       }
       return adminUser(await ref.get());
     },
@@ -134,4 +260,67 @@ export function createAdminRepository(db: Firestore, accounts?: AdminAccountAcce
       }) as AdminAction), nextCursor: snapshot.size > PAGE_SIZE ? docs[docs.length - 1].id : null };
     },
   };
+}
+
+export class FirestoreAdminRepository {
+  constructor(
+    private readonly db: Firestore,
+    private readonly auth?: {
+      updateUser?: (uid: string, props: { disabled: boolean }) => Promise<unknown>;
+      revokeRefreshTokens?: (uid: string) => Promise<unknown>;
+      setDisabled?: (uid: string, disabled: boolean) => Promise<void>;
+      exists?: (uid: string) => Promise<void>;
+    },
+  ) {}
+
+  async setAccountDisabled(uid: string, disabled: boolean, actorUid?: string): Promise<void>;
+  async setAccountDisabled(
+    adminId: string,
+    uid: string,
+    input: AdminActionInput & { disabled: boolean },
+  ): Promise<AdminUser>;
+  async setAccountDisabled(
+    uidOrAdminId: string,
+    disabledOrUid: boolean | string,
+    actorUidOrInput?: string | (AdminActionInput & { disabled: boolean }),
+  ): Promise<AdminUser | void> {
+    if (typeof disabledOrUid === 'string' && actorUidOrInput && typeof actorUidOrInput === 'object') {
+      const service = createAdminRepository(this.db, {
+        exists: async (id) => {
+          if (this.auth?.exists) await this.auth.exists(id);
+        },
+        setDisabled: async (id, isDisabled) => {
+          if (this.auth?.setDisabled) await this.auth.setDisabled(id, isDisabled);
+          else if (this.auth?.updateUser) {
+            await this.auth.updateUser(id, { disabled: isDisabled });
+            if (isDisabled && this.auth.revokeRefreshTokens) await this.auth.revokeRefreshTokens(id);
+          }
+        },
+      });
+      return service.setAccountDisabled(uidOrAdminId, disabledOrUid, actorUidOrInput);
+    }
+
+    const uid = uidOrAdminId;
+    const disabled = Boolean(disabledOrUid);
+    const actorUid = typeof actorUidOrInput === 'string' ? actorUidOrInput : 'admin';
+    const now = new Date().toISOString();
+
+    if (this.auth?.setDisabled) {
+      await this.auth.setDisabled(uid, disabled);
+    } else if (this.auth?.updateUser) {
+      await this.auth.updateUser(uid, { disabled });
+      if (disabled && this.auth.revokeRefreshTokens) {
+        await this.auth.revokeRefreshTokens(uid);
+      }
+    }
+
+    await updateDocument(this.db, 'users', uid, null, {
+      disabled,
+      updatedAt: now,
+    });
+
+    if (disabled) {
+      await sanitizeDisabledAccount(this.db, uid, actorUid);
+    }
+  }
 }

@@ -14,6 +14,8 @@ const labels = {
   recusada: 'Recusada', cancelada: 'Cancelada', expirada: 'Expirada', em_disputa: 'Problema em análise',
 };
 const active = ['pendente', 'aceita', 'agendada', 'aguardando_confirmacao', 'em_disputa'];
+const historyStatuses = ['concluida', 'cancelada', 'recusada', 'expirada'];
+const isHistorySwap = s => historyStatuses.includes(s.status) || !active.includes(s.status);
 const button = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 transition-colors rounded-xl px-4 py-2 text-sm font-bold bg-brand-600 text-white disabled:opacity-40 hover:bg-brand-700';
 const secondary = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 transition-colors rounded-xl px-4 py-2 text-sm font-bold border border-slate-200 text-slate-700 disabled:opacity-40 hover:bg-slate-50';
 const date = (value, tz) => value ? new Date(value).toLocaleString('pt-BR', {
@@ -175,20 +177,35 @@ function SwapDetail({ swap }) {
 export default function SwapsAndChat() {
   const { swaps, swapCursor, loadMoreSwaps, loadingMoreSwaps, isDataLoading, activeSwapForChat, setActiveSwapForChat, user, setActiveTab } = useApp();
   const [selectedId, setSelectedId] = useState(null);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('active');
   const [drafts, setDrafts] = useState({});
   const workspace = useRef(null);
   const selectSwap = id => { setSelectedId(id); requestAnimationFrame(() => { if (window.innerWidth < 1024) workspace.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }); workspace.current?.querySelector('[data-swap-detail]')?.focus({ preventScroll: true }); }); };
   useEffect(() => {
     if (activeSwapForChat) {
-      selectSwap(typeof activeSwapForChat === 'string' ? activeSwapForChat : activeSwapForChat.id);
-      setFilter('all');
+      const targetId = typeof activeSwapForChat === 'string' ? activeSwapForChat : activeSwapForChat.id;
+      const targetSwap = swaps.find(s => s.id === targetId) || (typeof activeSwapForChat === 'object' ? activeSwapForChat : null);
+      selectSwap(targetId);
+      if (targetSwap && isHistorySwap(targetSwap)) {
+        setFilter('history');
+      } else if (targetSwap && active.includes(targetSwap.status)) {
+        setFilter('active');
+      } else {
+        setFilter('all');
+      }
       setActiveSwapForChat(null);
     }
-  }, [activeSwapForChat, setActiveSwapForChat]);
-  const visible = swaps.filter(s => filter === 'all' || (filter === 'active' ? active.includes(s.status)
-    : filter === 'history' ? !active.includes(s.status) : s.type === filter));
-  const current = visible.find(s => s.id === selectedId) || visible[0];
+  }, [activeSwapForChat, setActiveSwapForChat, swaps]);
+
+  const activeCount = swaps.filter(s => active.includes(s.status)).length;
+  const historyCount = swaps.filter(s => isHistorySwap(s)).length;
+  const filtered = swaps.filter(s => filter === 'all' || (filter === 'active' ? active.includes(s.status)
+    : filter === 'history' ? isHistorySwap(s) : s.type === filter));
+  const selectedSwap = swaps.find(s => s.id === selectedId) || null;
+  const visible = selectedSwap && !filtered.some(s => s.id === selectedSwap.id)
+    ? [selectedSwap, ...filtered]
+    : filtered;
+  const current = visible.find(s => s.id === selectedId) || selectedSwap || visible[0] || swaps[0];
   return (
     <div className="space-y-6">
       <header className="bg-white rounded-3xl p-6 border border-slate-200">
@@ -202,12 +219,66 @@ export default function SwapsAndChat() {
       </header>
       <SwapInbox />
       {isDataLoading && !swaps.length ? <p role="status" className="text-slate-500">Carregando trocas…</p> :
-      !visible.length ? <div className="p-10 text-center bg-white rounded-2xl border border-slate-200">
+      !swaps.length ? <div className="p-10 text-center bg-white rounded-2xl border border-slate-200">
         <BookOpen className="w-10 h-10 text-brand-600 mx-auto mb-4" /><h2 className="text-lg font-bold">Nenhum pedido neste filtro</h2><p className="text-sm text-slate-500 mt-2 mb-5">Encontre sua próxima leitura. Troque um livro seu ou receba uma doação.</p><button className={button} onClick={() => setActiveTab('explore')}>Explorar livros</button>
       </div> : <div ref={workspace} className="grid lg:grid-cols-12 gap-5 scroll-mt-24">
         <nav className={(selectedId ? 'hidden lg:block ' : '') + 'lg:col-span-4 space-y-3 self-start'} aria-label="Suas trocas">
-          <p className="text-xs font-bold text-slate-500 mb-3">{swaps.filter(s => active.includes(s.status)).length} em andamento</p>
-          {visible.map(s => <button key={s.id} onClick={() => selectSwap(s.id)}
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">Negociações</h2>
+              <span className="text-xs font-bold text-slate-500">{activeCount} em andamento</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Abas de negociações">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === 'active'}
+                onClick={() => { setFilter('active'); setSelectedId(null); }}
+                className={'flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ' + (filter === 'active' ? 'bg-white text-brand-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900')}
+              >
+                <span>Ativas</span>
+                <span className={'inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ' + (filter === 'active' ? 'bg-brand-100 text-brand-800' : 'bg-slate-200 text-slate-700')}>
+                  {activeCount}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === 'history'}
+                onClick={() => { setFilter('history'); setSelectedId(null); }}
+                className={'flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ' + (filter === 'history' ? 'bg-white text-brand-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900')}
+              >
+                <span>Histórico</span>
+                {historyCount > 0 && (
+                  <span className="text-[10px] font-semibold opacity-75">({historyCount})</span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === 'all'}
+                onClick={() => { setFilter('all'); setSelectedId(null); }}
+                className={'flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ' + (filter === 'all' ? 'bg-white text-brand-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900')}
+              >
+                <span>Todas</span>
+              </button>
+            </div>
+          </div>
+          {!visible.length ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center space-y-2">
+              <p className="text-sm font-bold text-slate-700">Nenhum pedido neste filtro</p>
+              <p className="text-xs text-slate-500">
+                {filter === 'active' && historyCount > 0
+                  ? 'Suas trocas anteriores estão disponíveis na aba Histórico.'
+                  : 'Alterne entre as abas acima para consultar outras negociações.'}
+              </p>
+              {filter === 'active' && historyCount > 0 && (
+                <button type="button" onClick={() => setFilter('history')} className={secondary + ' mt-2 text-xs'}>
+                  Ver histórico ({historyCount})
+                </button>
+              )}
+            </div>
+          ) : visible.map(s => <button key={s.id} onClick={() => selectSwap(s.id)}
             aria-current={current?.id === s.id ? 'true' : undefined}
             className={'w-full text-left rounded-2xl border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ' + (current?.id === s.id ? 'bg-brand-50 border-brand-400 shadow-sm' : 'bg-white border-slate-200 hover:border-brand-300')}>
             <span className="text-[11px] uppercase tracking-wide text-slate-500 font-bold flex items-center gap-1.5">{s.kind === 'doacao' ? <Gift className="w-3.5 h-3.5" /> : <ArrowRightLeft className="w-3.5 h-3.5" />}{s.kind === 'doacao' ? 'Doação' : 'Troca'}<ChevronRight className="w-4 h-4 ml-auto" /></span><span className="inline-block mt-2 text-xs rounded-md bg-slate-100 px-2 py-1 text-slate-700 font-semibold">{labels[s.status]}</span>

@@ -4,19 +4,14 @@ import {
   MapPin, 
   Star, 
   ArrowRightLeft, 
-  Calendar, 
-  BookOpen, 
-  Building2, 
-  Hash, 
-  FileText, 
   ShieldCheck, 
   Edit3,
-  Share2,
-  Sparkles
+  UserCheck
 } from 'lucide-react';
 import { CONDITIONS } from '../data/constants';
 import { formatDistanceWithLabel } from '../utils/geo';
 import LocationsMap from './LocationsMap';
+import PublicProfileModal from './PublicProfileModal';
 import { useApp } from '../context/AppContext';
 import relerSimbolo from '../assets/REler-simbolo.svg';
 
@@ -33,9 +28,11 @@ export default function BookDetailModal() {
   } = useApp();
 
   const [showLocationMap, setShowLocationMap] = React.useState(false);
+  const [isPublicProfileOpen, setIsPublicProfileOpen] = React.useState(false);
 
   React.useEffect(() => {
     setShowLocationMap(false);
+    setIsPublicProfileOpen(false);
   }, [selectedBookForDetail?.id]);
 
   if (!selectedBookForDetail) return null;
@@ -170,8 +167,8 @@ export default function BookDetailModal() {
                 </div>
               )}
 
-              {/* Card do Dono / Leitor */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+              {/* Card Disponibilizado por / Dono do Livro */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <img
                     src={book.ownerAvatar || relerSimbolo}
@@ -179,6 +176,9 @@ export default function BookDetailModal() {
                     className="w-11 h-11 rounded-full object-cover ring-2 ring-brand-500/20"
                   />
                   <div>
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">
+                      Disponibilizado por
+                    </span>
                     <div className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
                       <span>{isOwner ? 'Você (Proprietário)' : book.ownerName}</span>
                       <span className="flex items-center text-accent-500 text-xs font-extrabold">
@@ -190,10 +190,25 @@ export default function BookDetailModal() {
                       <MapPin className="w-3 h-3 text-brand-600" />
                       <span>{book.location}</span>
                     </div>
-                    <button type="button" onClick={() => setShowLocationMap(p => !p)} className="mt-1 text-[11px] font-bold text-brand-600 hover:text-brand-800 flex items-center gap-1 cursor-pointer">
-                      <MapPin className="w-3 h-3" />
-                      <span>{showLocationMap ? "Ocultar mapa" : "Ver ponto no mapa"}</span>
-                    </button>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setShowLocationMap((p) => !p)}
+                        className="text-[11px] font-bold text-brand-600 hover:text-brand-800 flex items-center gap-1 cursor-pointer"
+                      >
+                        <MapPin className="w-3 h-3" />
+                        <span>{showLocationMap ? 'Ocultar mapa' : 'Ver ponto no mapa'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsPublicProfileOpen(true)}
+                        className="text-[11px] font-bold text-brand-700 hover:text-brand-900 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <UserCheck className="w-3.5 h-3.5 text-brand-600" />
+                        <span>Ver perfil e avaliações</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -256,6 +271,24 @@ export default function BookDetailModal() {
         </div>
 
       </div>
+
+      {isPublicProfileOpen && (
+        <PublicProfileModal
+          userId={book.ownerId}
+          initialOwnerSummary={{
+            id: book.ownerId,
+            uid: book.ownerId,
+            name: book.ownerName,
+            displayName: book.ownerName,
+            avatar: book.ownerAvatar,
+            photoURL: book.ownerAvatar,
+            reputation: book.ownerReputation,
+            ratingCount: book.ownerRatingCount,
+            preferredLocation: book.location,
+          }}
+          onClose={() => setIsPublicProfileOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import AuthGuard from './components/auth/AuthGuard';
 import { AppProvider, useApp } from './context/AppContext';
@@ -16,8 +16,10 @@ import ToastNotification from './components/ToastNotification';
 import { BookOpen } from 'lucide-react';
 import DiscoveryHero from './components/DiscoveryHero';
 import AdminDashboard from './components/AdminDashboard';
+import LegalDocumentsModal from './components/LegalDocumentsModal';
 
 function MainLayout() {
+  const [legalDocument, setLegalDocument] = useState(null);
   const { user, activeTab, isBookFormOpen, selectedBookForDetail, selectedBookForSwap, isHowItWorksOpen, isProfileModalOpen } = useApp();
   const modalOpen = Boolean(isBookFormOpen || selectedBookForDetail || selectedBookForSwap || isHowItWorksOpen || isProfileModalOpen);
   useEffect(() => {
@@ -67,6 +69,10 @@ function MainLayout() {
             <BookOpen className="w-4 h-4 text-brand-600" />
             <span>© REler 2026 • Todos os direitos reservados</span>
           </div>
+          <nav aria-label="Informações legais" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-2">
+            <button type="button" onClick={() => setLegalDocument('terms')} className="underline underline-offset-4 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600 cursor-pointer">Termos de Uso</button>
+            <button type="button" onClick={() => setLegalDocument('privacy')} className="underline underline-offset-4 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600 cursor-pointer">Política de Privacidade</button>
+          </nav>
         </div>
       </footer>
 
@@ -77,6 +83,7 @@ function MainLayout() {
       <HowItWorksModal />
       <ProfileSettingsModal />
       <ToastNotification />
+      {legalDocument && <LegalDocumentsModal initialDocument={legalDocument} onClose={() => setLegalDocument(null)} />}
     </div>
   );
 }

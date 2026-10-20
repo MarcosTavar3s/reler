@@ -2,7 +2,18 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { FieldValue, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import { loadUserSummaries } from '../auth/user-summary.js';
 import { AppError } from '../errors.js';
-import type { SwapBookSummary, SwapMessage, SwapService, SwapStatus, SwapView } from './types.js';
+import type { ProposeSwapInput, SwapBookSummary, SwapMessage, SwapService, SwapStatus, SwapView } from './types.js';
+
+export class DomainError extends AppError {
+  constructor(statusCode: number, messageOrCode: string, maybeMessage?: string) {
+    super(
+      statusCode,
+      maybeMessage ? messageOrCode : statusCode === 429 ? 'RATE_LIMIT' : 'DOMAIN_ERROR',
+      maybeMessage ?? messageOrCode,
+    );
+    this.name = 'DomainError';
+  }
+}
 
 const ACTIVE: SwapStatus[] = ['pendente', 'aceita', 'agendada', 'aguardando_confirmacao', 'em_disputa'];
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -12,6 +23,36 @@ function summarizeBook(doc: DocumentSnapshot): SwapBookSummary {
   const cover = doc.get('coverUrl');
   return { id: doc.id, title: doc.get('title'), author: doc.get('author'),
     coverUrl: typeof cover === 'string' && /^https?:\/\//i.test(cover) ? cover : '' };
+}
+
+async function assertPendingProposalLimit(firestore: Firestore, requesterUid: string): Promise<void> {
+  const swapsCollection = firestore.collection('swaps') as unknown as {
+    where?: (field: string, op: string, value: unknown) => { get: () => Promise<{ docs: any[] }> };
+  };
+  if (typeof swapsCollection?.where !== 'function') return;
+
+  let docs = (await swapsCollection.where('participantIds', 'array-contains', requesterUid).get())?.docs ?? [];
+  if (docs.length === 0) {
+    docs = (await swapsCollection.where('participants', 'array-contains', requesterUid).get())?.docs ?? [];
+  }
+
+  const currentTime = now();
+  const pendingAsRequester = docs.filter((doc) => {
+    const data = typeof doc?.data === 'function' ? doc.data() : doc?.data ?? {};
+    const getVal = (field: string) => (typeof doc?.get === 'function' ? doc.get(field) : undefined) ?? data?.[field];
+    const reqId = getVal('requesterId') ?? getVal('proposerId');
+    const status = getVal('status');
+    const expiresAt = getVal('expiresAt');
+    if (typeof expiresAt === 'string' && expiresAt <= currentTime) return false;
+    return reqId === requesterUid && status === 'pendente';
+  });
+
+  if (pendingAsRequester.length >= 10) {
+    throw new DomainError(
+      429,
+      'Você atingiu o limite de 10 propostas pendentes simultâneas. Aguarde resposta ou cancele uma solicitação antes de enviar outra.',
+    );
+  }
 }
 
 export function createSwapRepository(firestore: Firestore, options: { proposalTtlHours?: number; tokenTtlSeconds?: number } = {}): SwapService {
@@ -150,6 +191,7 @@ export function createSwapRepository(firestore: Firestore, options: { proposalTt
       if (!donation && !input.offeredBookId) fail('INVALID_PAYLOAD', 'Escolha um livro para oferecer.', 400);
       if (donation && input.offeredBookId) fail('INVALID_PAYLOAD', 'Doação não inclui contrapartida.', 400);
       if (input.requestedBookId === input.offeredBookId) fail('INVALID_PAYLOAD', 'Escolha livros diferentes.', 400);
+      await assertPendingProposalLimit(firestore, uid);
       const ref = swaps.doc(input.requestId ?? randomUUID());
       const lock = firestore.collection('swapRequests').doc(hash(uid + ':' + input.requestedBookId + ':' + (input.offeredBookId ?? 'doacao')));
       await firestore.runTransaction(async tx => {
@@ -416,4 +458,63 @@ export function createSwapRepository(firestore: Firestore, options: { proposalTt
       if (alerts.size) await batch.commit();
     },
   };
+}
+
+export class FirestoreSwapRepository {
+  private readonly service: SwapService;
+
+  constructor(
+    private readonly db: Firestore,
+    options: { proposalTtlHours?: number; tokenTtlSeconds?: number } = {},
+  ) {
+    this.service = createSwapRepository(db, options);
+  }
+
+  async propose(uid: string, input: ProposeSwapInput): Promise<SwapView>;
+  async propose(input: {
+    requester: { uid: string };
+    bookId?: string;
+    requestedBookId?: string;
+    offeredBookId?: string;
+    swapType?: 'credits' | 'book';
+    kind?: 'troca' | 'doacao';
+    meetingPoint?: string;
+    message?: string;
+    requestId?: string;
+  }): Promise<SwapView>;
+  async propose(
+    uidOrInput:
+      | string
+      | {
+          requester: { uid: string };
+          bookId?: string;
+          requestedBookId?: string;
+          offeredBookId?: string;
+          swapType?: 'credits' | 'book';
+          kind?: 'troca' | 'doacao';
+          meetingPoint?: string;
+          message?: string;
+          requestId?: string;
+        },
+    maybeInput?: ProposeSwapInput,
+  ): Promise<SwapView> {
+    if (typeof uidOrInput === 'string') {
+      return this.service.propose(uidOrInput, maybeInput!);
+    }
+
+    const requesterUid = uidOrInput.requester.uid;
+    await assertPendingProposalLimit(this.db, requesterUid);
+    const kind =
+      uidOrInput.kind ?? (uidOrInput.swapType === 'credits' ? 'doacao' : 'troca');
+    const requestedBookId = uidOrInput.requestedBookId ?? uidOrInput.bookId ?? '';
+
+    return this.service.propose(requesterUid, {
+      kind,
+      requestedBookId,
+      offeredBookId: uidOrInput.offeredBookId,
+      meetingPoint: uidOrInput.meetingPoint,
+      message: uidOrInput.message,
+      requestId: uidOrInput.requestId,
+    });
+  }
 }

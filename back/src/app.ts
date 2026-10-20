@@ -14,18 +14,78 @@ export interface DomainServices {
   admin?: AdminService;
   books?: BookService;
   swaps?: SwapService;
+  rateLimitMax?: number;
+  rateLimitWindowMs?: number;
+}
+
+export interface BuildAppOptions {
+  webOrigin?: string;
+  storageBucket?: string;
+  services?: DomainServices;
+  rateLimitMax?: number;
+  rateLimitWindowMs?: number;
 }
 
 export function buildApp(
   authDependencies: AuthDependencies,
-  webOrigin = 'http://localhost:3000',
+  webOriginOrOptions: string | BuildAppOptions = 'http://localhost:3000',
   storageBucket = 'demo-reler.appspot.com',
   services: DomainServices = {},
+  options: BuildAppOptions = {},
 ) {
-  const app = Fastify({ logger: true });
+  const isOptionsObject = typeof webOriginOrOptions === 'object' && webOriginOrOptions !== null;
+  const resolvedWebOrigin = isOptionsObject
+    ? (webOriginOrOptions.webOrigin ?? 'http://localhost:3000')
+    : webOriginOrOptions;
+  const resolvedStorageBucket = isOptionsObject
+    ? (webOriginOrOptions.storageBucket ?? storageBucket)
+    : storageBucket;
+  const resolvedServices = isOptionsObject
+    ? (webOriginOrOptions.services ?? services)
+    : services;
+  const rateLimitMax =
+    (isOptionsObject ? webOriginOrOptions.rateLimitMax : options.rateLimitMax) ??
+    resolvedServices.rateLimitMax ??
+    250;
+  const rateLimitWindowMs =
+    (isOptionsObject ? webOriginOrOptions.rateLimitWindowMs : options.rateLimitWindowMs) ??
+    resolvedServices.rateLimitWindowMs ??
+    60_000;
+
+  const app = Fastify({ logger: true, bodyLimit: 1048576 });
+  const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
+
+  app.addHook('onRequest', async (request, reply) => {
+    const now = Date.now();
+    if (rateLimitBuckets.size > 5_000) {
+      for (const [key, bucket] of rateLimitBuckets) {
+        if (bucket.resetAt <= now) rateLimitBuckets.delete(key);
+      }
+    }
+
+    const clientKey = `${request.ip}:${request.headers.authorization ?? 'anon'}`;
+    const existing = rateLimitBuckets.get(clientKey);
+    if (!existing || existing.resetAt <= now) {
+      rateLimitBuckets.set(clientKey, { count: 1, resetAt: now + rateLimitWindowMs });
+      return;
+    }
+
+    existing.count += 1;
+    if (existing.count > rateLimitMax) {
+      return reply.code(429).send({ message: 'Muitas requisições. Tente novamente em instantes.' });
+    }
+  });
+
+  app.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    reply.header('Permissions-Policy', 'camera=(self), geolocation=(self)');
+    return payload;
+  });
 
   app.register(cors, {
-    origin: webOrigin,
+    origin: resolvedWebOrigin,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Authorization', 'Content-Type'],
   });
@@ -49,10 +109,10 @@ export function buildApp(
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
-  registerAuthRoutes(app, authDependencies, storageBucket);
-  if (services.admin) registerAdminRoutes(app, services.admin, authDependencies.verifyIdToken);
-  if (services.books) registerBookRoutes(app, services.books, authDependencies.verifyIdToken);
-  if (services.swaps) registerSwapRoutes(app, services.swaps, authDependencies.verifyIdToken);
+  registerAuthRoutes(app, authDependencies, resolvedStorageBucket);
+  if (resolvedServices.admin) registerAdminRoutes(app, resolvedServices.admin, authDependencies.verifyIdToken);
+  if (resolvedServices.books) registerBookRoutes(app, resolvedServices.books, authDependencies.verifyIdToken);
+  if (resolvedServices.swaps) registerSwapRoutes(app, resolvedServices.swaps, authDependencies.verifyIdToken);
 
   return app;
 }
