@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { authenticatePreHandler, unauthorized } from './guard.js';
+import { isOwnCloudinaryAvatar } from '../uploads/cloudinary.js';
 import type {
   AuthenticatedUser,
   PublicUserProfileResponse,
@@ -53,6 +54,7 @@ export function registerAuthRoutes(
   app: FastifyInstance,
   dependencies: AuthDependencies,
   storageBucket: string,
+  cloudinaryCloudName?: string,
 ): void {
   app.decorateRequest('authUser', null);
 
@@ -223,7 +225,8 @@ export function registerAuthRoutes(
 
       if (
         parseResult.data.photoURL !== undefined &&
-        !isOwnAvatarUrl(parseResult.data.photoURL, user.uid, storageBucket)
+        !isOwnAvatarUrl(parseResult.data.photoURL, user.uid, storageBucket) &&
+        !(cloudinaryCloudName && isOwnCloudinaryAvatar(parseResult.data.photoURL, cloudinaryCloudName, user.uid))
       ) {
         return reply.code(400).send({
           error: {

@@ -5,10 +5,18 @@ front/node_modules
 /back/.env
 /back/.env.*
 !/back/.env.example
+!/back/.env.production.example
 /node_modules/
 firebase-debug.log
 firestore-debug.log
 */.env
+**/.env.*.local
+**/*adminsdk*.json
+**/service-account*.json
+**/firebase-credentials*.json
+**/.vercel/
+/front/dist/
+/front/.artifacts/
 
 # Evidências locais de validação
 .artifacts/

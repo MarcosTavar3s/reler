@@ -1,7 +1,8 @@
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { storage } from './firebase';
+import { uploadImage, usesCloudinary } from './imageUpload.js';
 
-const MAX_COVER_BYTES = 5 * 1024 * 1024;
+const MAX_COVER_BYTES = 4 * 1024 * 1024;
 const MAX_COVER_PIXELS = 16_000_000;
 
 const ALLOWED_IMAGE_TYPES = {
@@ -50,8 +51,8 @@ function sanitizeFileName(rawName, extension) {
 }
 
 /**
- * Valida a imagem da capa antes do envio para o Firebase Storage.
- * Aceita apenas JPEG, PNG ou WebP de até 5 MB.
+ * Valida a imagem da capa antes do envio.
+ * Aceita apenas JPEG, PNG ou WebP de até 4 MB.
  */
 export async function validateBookCoverImage(file) {
   if (!file || !(file instanceof File)) {
@@ -63,7 +64,7 @@ export async function validateBookCoverImage(file) {
   }
 
   if (file.size === 0 || file.size > MAX_COVER_BYTES) {
-    throw new Error('A imagem da capa deve ter no máximo 5 MB.');
+    throw new Error('A imagem da capa deve ter no máximo 4 MB.');
   }
 
   const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
@@ -90,8 +91,7 @@ export async function validateBookCoverImage(file) {
 }
 
 /**
- * Faz upload da foto da capa do livro para `books/${uid}/${Date.now()}-${safeFileName}`
- * no Firebase Storage e retorna a `downloadURL` pública.
+ * Envia a capa ao provedor configurado e retorna sua URL pública.
  */
 export async function uploadBookCover(fileOrUid, uidOrFile) {
   const file = fileOrUid instanceof File ? fileOrUid : uidOrFile;
@@ -102,6 +102,7 @@ export async function uploadBookCover(fileOrUid, uidOrFile) {
   }
 
   const extension = await validateBookCoverImage(file);
+  if (usesCloudinary) return uploadImage(file, uid, 'book');
   const safeFileName = sanitizeFileName(file.name, extension);
   const coverRef = ref(storage, `books/${uid}/${Date.now()}-${safeFileName}`);
 

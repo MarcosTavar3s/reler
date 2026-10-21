@@ -2,6 +2,8 @@
 
 Interface web da plataforma **REler** (Comunidade de Troca de Livros Universitários e Literários em Natal/UFRN). Permite explorar o acervo comunitário com busca facetada e mapa interativo dos pontos de encontro na UFRN e em Natal/RN, gerenciar a estante virtual pessoal, negociar trocas diretas 1:1 em tempo real via chat e realizar a confirmação bilateral presencial por código de 10 caracteres ou QR Code.
 
+Produção na Vercel está configurada em `vercel.json`. O Firebase público está em `.env.production`; defina `VITE_API_URL` com a URL real da API no Render. Os uploads usam Cloudinary pela API autenticada (`VITE_IMAGE_UPLOAD_PROVIDER=cloudinary`), sem segredo no navegador. Veja [DEPLOY.md](../DEPLOY.md).
+
 ---
 
 ## Stack Tecnológica
@@ -12,7 +14,7 @@ Interface web da plataforma **REler** (Comunidade de Troca de Livros Universitá
 - **Autenticação, Tempo Real & Armazenamento:** [Firebase Web SDK v12](https://firebase.google.com/docs/web/setup)
   - **Firebase Auth:** Login com E-mail/Senha, Google OAuth, verificação de e-mail e recuperação de senha.
   - **Cloud Firestore (`onSnapshot`):** Assinatura em tempo real para mensagens do chat da troca e notificações instantâneas.
-  - **Cloud Storage:** Upload seguro de fotos de perfil (`avatars/{uid}/avatar.*`) com validação de regras.
+  - **Cloudinary via API:** Upload autenticado de avatares e capas, de até 4 MB. O adaptador Firebase Storage continua disponível em desenvolvimento com `VITE_IMAGE_UPLOAD_PROVIDER=firebase`.
 - **Mapas Georreferenciados:** [Leaflet 1.9](https://leafletjs.com/) para visualização interativa de livros e pontos de encontro seguros em Natal e no Campus Central da UFRN (BCZM, Centro de Convivência, ECT, Setores de Aulas, IMD, etc.).
 - **Confirmação Presencial:** [`qrcode`](https://www.npmjs.com/package/qrcode) para renderização local de QR Codes contendo o código individual de 10 caracteres da entrega presencial.
 - **Ícones:** [`lucide-react`](https://lucide.dev/)
@@ -53,6 +55,7 @@ VITE_FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
 | `VITE_FIREBASE_APP_ID` | Sim | App ID da aplicação web no Firebase |
 | `VITE_FIREBASE_AUTH_EMULATOR_HOST` | Opcional | Host/porta do Auth Emulator (`127.0.0.1:9099` em ambiente local) |
 | `VITE_FIRESTORE_EMULATOR_HOST` | Opcional | Host/porta do Firestore Emulator (`127.0.0.1:8080` em ambiente local) |
+| `VITE_IMAGE_UPLOAD_PROVIDER` | Sim em produção | `cloudinary` envia pela API autenticada; `firebase` usa o adaptador Firebase Storage |
 
 ---
 

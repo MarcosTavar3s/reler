@@ -9,6 +9,8 @@ import { registerSwapRoutes } from './swaps/routes.js';
 import type { SwapService } from './swaps/types.js';
 import type { AdminService } from './admin/types.js';
 import { registerAdminRoutes } from './admin/routes.js';
+import { registerUploadRoutes } from './uploads/routes.js';
+import type { ImageUploadService } from './uploads/cloudinary.js';
 
 export interface DomainServices {
   admin?: AdminService;
@@ -19,6 +21,7 @@ export interface DomainServices {
 }
 
 export interface BuildAppOptions {
+  imageUploads?: ImageUploadService;
   webOrigin?: string;
   storageBucket?: string;
   services?: DomainServices;
@@ -52,7 +55,7 @@ export function buildApp(
     resolvedServices.rateLimitWindowMs ??
     60_000;
 
-  const app = Fastify({ logger: true, bodyLimit: 1048576 });
+  const app = Fastify({ logger: { redact: ['req.headers.authorization'] }, bodyLimit: 1048576 });
   const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
 
   app.addHook('onRequest', async (request, reply) => {
@@ -77,6 +80,7 @@ export function buildApp(
   });
 
   app.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('Cache-Control', 'no-store');
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -109,7 +113,9 @@ export function buildApp(
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
-  registerAuthRoutes(app, authDependencies, resolvedStorageBucket);
+  const imageUploads = isOptionsObject ? webOriginOrOptions.imageUploads : options.imageUploads;
+  registerAuthRoutes(app, authDependencies, resolvedStorageBucket, imageUploads?.cloudName);
+  registerUploadRoutes(app, authDependencies.verifyIdToken, imageUploads);
   if (resolvedServices.admin) registerAdminRoutes(app, resolvedServices.admin, authDependencies.verifyIdToken);
   if (resolvedServices.books) registerBookRoutes(app, resolvedServices.books, authDependencies.verifyIdToken);
   if (resolvedServices.swaps) registerSwapRoutes(app, resolvedServices.swaps, authDependencies.verifyIdToken);

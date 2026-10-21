@@ -6,7 +6,8 @@
     "dev:front": "npm --prefix front run dev",
     "build": "npm --prefix back run build && npm --prefix front run build",
     "typecheck": "npm --prefix back run typecheck && npm --prefix front run lint",
-    "test": "npm --prefix back test && npm --prefix front test"
+    "test": "npm --prefix back test && npm --prefix front test",
+    "deploy:smoke": "node scripts/check-deployment.mjs"
   },
   "dependencies": {
     "firebase-admin": "^14.5.0"

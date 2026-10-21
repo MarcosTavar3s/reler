@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: reler-api
+    runtime: docker
+    plan: free
+    rootDir: back
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 10000
+      - key: FIREBASE_PROJECT_ID
+        value: reler-4e38e
+      - key: FIREBASE_STORAGE_BUCKET
+        value: reler-4e38e.firebasestorage.app
+      - key: WEB_ORIGIN
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/firebase-adminsdk.json
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

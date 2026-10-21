@@ -21,6 +21,7 @@ export const ALLOWED_COVER_HOSTS = new Set([
   'images-na.ssl-images-amazon.com',
   'm.media-amazon.com',
   'firebasestorage.googleapis.com',
+  'res.cloudinary.com',
   'storage.googleapis.com',
   'images.unsplash.com',
   'localhost',

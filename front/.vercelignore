@@ -1,0 +1,8 @@
+.env
+.env.local
+.env.*.local
+*.pdf
+.artifacts
+test
+*adminsdk*.json
+*service-account*.json

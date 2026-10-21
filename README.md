@@ -2,6 +2,8 @@
 
 O **REler** é uma plataforma comunitária de economia circular desenvolvida para estudantes, docentes, servidores e leitores de **Natal/RN** e da **Universidade Federal do Rio Grande do Norte (UFRN)**. Seu objetivo é facilitar **trocas diretas 1:1 de livros físicos** (didáticos, técnicos e literários) e doações solidárias mediadas por encontros presenciais em pontos seguros do campus universitário e da cidade, eliminando custos de frete e incentivando a circulação do conhecimento.
 
+Para publicar com **Vercel + Render Free + Firebase Auth/Firestore + Cloudinary Free**, siga o [guia de deploy](DEPLOY.md). A produção usa Cloudinary para fotos, sem exigir Firebase Storage/Blaze. O Render Free suspende a API após inatividade.
+
 ---
 
 ## ✨ Principais Funcionalidades
@@ -30,7 +32,7 @@ O projeto é organizado como um monorepo contendo o cliente web (`front/`), a AP
 REler/
 ├── front/                     # Aplicação Web (React 19, Vite 6, Tailwind v4, Firebase Web SDK, Leaflet, QRCode)
 ├── back/                      # API RESTful (Fastify 5, TypeScript, Zod, Firebase Admin SDK)
-│   └── Dockerfile             # Container multi-stage (node:20-alpine) expondo a porta 3333
+│   └── Dockerfile             # Container multi-stage (node:24-alpine) expondo a porta 10000
 ├── .github/workflows/ci.yml   # Pipeline de Integração Contínua (GitHub Actions - Node 20)
 ├── firestore.rules            # Regras de segurança do Cloud Firestore (Zero-Trust para escrita direta)
 ├── firestore.indexes.json     # Índices compostos para consultas paginadas de trocas e acervo
@@ -51,18 +53,19 @@ flowchart LR
   subgraph Firebase["Firebase / Emulator Suite"]
     Auth["Firebase Authentication"]
     Firestore[("Cloud Firestore\n(Rules + Indexes)")]
-    Storage[("Cloud Storage\n(Avatares)")]
   end
 
   subgraph Server["Backend API (Fastify 5 + TypeScript)"]
     API["Rotas REST\n(/auth, /books, /swaps, /admin)"]
     AdminSDK["Firebase Admin SDK\n(Transações Atômicas)"]
   end
+  Images[("Cloudinary\n(Avatares e capas)")]
 
   UI --> FBWeb
   FBWeb -->|"Login / ID Token"| Auth
   FBWeb -->|"Leitura em Tempo Real (onSnapshot)"| Firestore
-  FBWeb -->|"Upload Seguro de Avatar"| Storage
+  UI -->|"Upload autenticado de imagem"| API
+  API -->|"Envio assinado"| Images
   UI -->|"HTTPS + Authorization: Bearer <ID Token>"| API
   API --> AdminSDK
   AdminSDK -->|"Verifica Token / Custom Claims"| Auth
@@ -98,7 +101,7 @@ flowchart LR
 ## 🚀 Passo a Passo para Executar Localmente
 
 ### Pré-requisitos
-- **Node.js 20+** e **npm**
+- **Node.js 24 LTS** e **npm**
 - **Java JDK 11+** (necessário apenas se for executar o Firebase Emulator Suite localmente)
 - **Firebase CLI** (`npm install -g firebase-tools`)
 
@@ -187,8 +190,8 @@ npm --prefix front test
 
 ## 🐳 Containerização (Docker) e CI/CD
 
-- **Docker (`back/Dockerfile`):** Imagem multi-stage baseada em `node:20-alpine` que instala dependências, compila o TypeScript (`npm run build`), remove dependências de desenvolvimento e inicia `node dist/server.js` expondo a porta `3333`.
-- **GitHub Actions (`.github/workflows/ci.yml`):** Pipeline automatizado executado em todo `push` e `pull_request` com Node.js 20, validando em paralelo:
+- **Docker (`back/Dockerfile`):** Imagem multi-stage baseada em `node:24-alpine` que compila o TypeScript (`npm run build`), instala somente dependências de produção no estágio final e inicia `node dist/server.js` como usuário `node`, expondo a porta `10000` (ou `PORT` do ambiente).
+- **GitHub Actions (`.github/workflows/ci.yml`):** Pipeline automatizado executado em todo `push` e `pull_request` com Node.js 24, validando em paralelo:
   - **Backend (`back/`):** `npm ci` -> `npm run typecheck` -> `npm test` -> `npm run build`
   - **Frontend (`front/`):** `npm ci` -> `npm run lint` -> `npm test` -> `npm run build`
 

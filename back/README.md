@@ -8,8 +8,9 @@ O Firebase Web SDK no cliente realiza o cadastro e login com E-mail/Senha ou Goo
 
 ## Requisitos
 
-- **Node.js 20+**
-- Projeto Firebase com **Authentication**, **Cloud Firestore** e **Cloud Storage** habilitados
+- **Node.js 24 LTS**
+- Projeto Firebase com **Authentication** e **Cloud Firestore** habilitados
+- Conta **Cloudinary Free** para as imagens de produção; veja [DEPLOY.md](../DEPLOY.md)
 - Para desenvolvimento e testes locais: **Firebase Emulator Suite** (`auth` na porta `9099` e `firestore` na porta `8080`)
 
 ---
@@ -32,7 +33,7 @@ SWAP_CONFIRMATION_TTL_SECONDS=300
 ```
 
 - **Regra de segurança de emuladores:** `FIREBASE_AUTH_EMULATOR_HOST` e `FIRESTORE_EMULATOR_HOST` devem ser configurados juntos (ambos definidos ou ambos omitidos) para impedir mistura acidental entre dados locais e de produção.
-- **Produção:** Configure *Application Default Credentials* (ADC) pelo ambiente de execução (ex.: Cloud Run / container Docker). Nunca versione chaves privadas de Service Account no repositório.
+- **Produção:** Configure *Application Default Credentials* (ADC) pelo Secret File do Render e as três variáveis `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET`. Consulte `.env.production.example` e [DEPLOY.md](../DEPLOY.md). Nunca versione chaves privadas de Service Account no repositório. Produção rejeita emuladores, projetos demo e origem web local/HTTP.
 
 ---
 
@@ -65,11 +66,11 @@ npm run migrate:swaps # Reconcilia negociações legadas para o schemaVersion: 2
 
 ### Containerização (Docker)
 
-O diretório `back/` possui um `Dockerfile` multi-stage baseado em `node:20-alpine` que compila o código TypeScript e expõe o servidor de produção na porta `3333`:
+O diretório `back/` possui um `Dockerfile` multi-stage baseado em `node:24-alpine` que compila o código TypeScript e expõe o servidor de produção na porta `10000`. Prepare um arquivo local de ambiente real a partir de `.env.production.example` e monte a credencial somente no runtime:
 
 ```bash
 docker build -t reler-api ./back
-docker run --rm -p 3333:3333 --env-file ./back/.env reler-api
+docker run --rm -p 10000:10000 --env-file ./back/.env.production.local --mount type=bind,source=/caminho/absoluto/firebase-adminsdk.json,target=/etc/secrets/firebase-adminsdk.json,readonly reler-api
 ```
 
 ---
@@ -142,6 +143,7 @@ O comando cria `admin@reler.local` com senha aleatória exibida uma única vez n
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
 | `GET` | `/health` | Público | Verifica integridade e disponibilidade da API (`{ "status": "ok" }`) |
+| `POST` | `/uploads/avatar` / `/uploads/book` | Autenticado + verificado | Recebe imagem binária JPG/PNG/WebP de até 4 MB e envia ao Cloudinary; retorna `{ "url": "https://..." }` |
 | `GET` | `/auth/me` | Autenticado + verificado | Retorna ou inicializa o perfil do usuário no Firestore (1 crédito inicial no primeiro acesso) |
 | `PATCH` | `/auth/profile` | Autenticado + verificado | Atualiza dados do perfil (`displayName`, `photoURL` no bucket oficial, `preferredLocation`, `role`, `bio`, `phone`, `favoriteGenres`) |
 | `GET` | `/auth/users/:uid/public` | Autenticado + verificado | Consulta o perfil público sanitizado de outro leitor da comunidade (sem dados sensíveis) |

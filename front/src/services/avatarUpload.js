@@ -1,7 +1,8 @@
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { storage } from './firebase';
+import { uploadImage, usesCloudinary } from './imageUpload.js';
 
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const MAX_AVATAR_BYTES = 4 * 1024 * 1024;
 const MAX_AVATAR_PIXELS = 16_000_000;
 
 const ALLOWED_IMAGE_TYPES = {
@@ -37,8 +38,8 @@ function hasExpectedSignature(bytes, type) {
 }
 
 /**
- * Faz verificações antes do envio. As regras do Firebase Storage repetem os
- * limites no servidor; estas validações evitam processar arquivos suspeitos na UI.
+ * Faz verificações antes do envio. A API de imagens também valida tamanho e
+ * formato; estas validações evitam processar arquivos suspeitos na UI.
  */
 export async function validateAvatarImage(file) {
   if (!file || !(file instanceof File)) {
@@ -50,7 +51,7 @@ export async function validateAvatarImage(file) {
   }
 
   if (file.size === 0 || file.size > MAX_AVATAR_BYTES) {
-    throw new Error('A imagem deve ter no máximo 5 MB.');
+    throw new Error('A imagem deve ter no máximo 4 MB.');
   }
 
   const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
@@ -76,6 +77,7 @@ export async function validateAvatarImage(file) {
 
 export async function uploadAvatar(file, userId) {
   const extension = await validateAvatarImage(file);
+  if (usesCloudinary) return uploadImage(file, userId, 'avatar');
   const avatarRef = ref(storage, `avatars/${userId}/avatar.${extension}`);
 
   await uploadBytes(avatarRef, file, {

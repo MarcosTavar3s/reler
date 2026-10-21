@@ -175,7 +175,7 @@ export default function BookFormModal() {
     setApiMessage(null);
   };
 
-  // Upload de Foto da Capa para o Firebase Storage (`books/${uid}/${Date.now()}-${safeFileName}`)
+  // Envio da foto para o provedor de imagens configurado.
   const handleFileUpload = async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -508,7 +508,7 @@ export default function BookFormModal() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-400">
-                      Fotografe a capa do exemplar ou selecione JPG, PNG ou WebP (máx. 5 MB)
+                      Fotografe a capa do exemplar ou selecione JPG, PNG ou WebP (máx. 4 MB)
                     </span>
                   </div>
 

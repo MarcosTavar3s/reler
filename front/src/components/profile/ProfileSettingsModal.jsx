@@ -365,7 +365,7 @@ export default function ProfileSettingsModal() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 leading-relaxed max-w-lg">
-                      Envie uma foto sua. Aceitamos JPG, PNG e WebP de até 5 MB; links externos, avatares prontos e imagens SVG não são aceitos.
+                      Envie uma foto sua. Aceitamos JPG, PNG e WebP de até 4 MB; links externos, avatares prontos e imagens SVG não são aceitos.
                     </p>
                     <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-[#078d87] hover:bg-[#067872] text-white text-xs font-extrabold rounded-xl shadow-sm shadow-[#078d87]/25 transition-colors cursor-pointer">
                       <Upload className="w-4 h-4" />

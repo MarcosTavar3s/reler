@@ -17,10 +17,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: back/package-lock.json
 
@@ -42,6 +42,9 @@ jobs:
   frontend:
     name: Frontend (Lint, Test & Build)
     runs-on: ubuntu-latest
+    env:
+      # A CI valida a compilação; a Vercel usa a URL real do Render.
+      VITE_API_URL: https://api.example.com
     defaults:
       run:
         working-directory: front
@@ -49,10 +52,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: front/package-lock.json
 
